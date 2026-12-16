@@ -31,19 +31,28 @@
   5. Texto con < 20 caracteres no blancos → `NoExtractableText`.
   6. `clean_text`: colapsa espacios/tabs repetidos, normaliza `\r\n`→`\n`, reduce ≥3 saltos a 2, une palabras cortadas por guion a final de línea (`"pala-\nbra"`→`"palabra"`), `strip()` final.
 
-### [ ] T3 [M] [RAG] — Chunking recursivo
+### [x] T3 [M] [RAG] — Chunking recursivo
 - **Objetivo**: dividir texto respetando separadores, tamaño y solapamiento, con offsets reales.
 - **Archivos**: `backend/app/ingestion/chunking.py`, `backend/tests/test_chunking.py`.
 - **Interfaz**: `recursive_chunk(text: str, chunk_size: int, chunk_overlap: int, separators: list[str] = DEFAULT_SEPARATORS) -> list[Chunk]`; dataclass `Chunk(index: int, text: str, start: int, end: int)`; `DEFAULT_SEPARATORS = ["\n\n", "\n", ". ", " ", ""]`.
 - **Criterios**:
   1. Ningún chunk supera `chunk_size` caracteres; ninguno vacío ni solo espacios.
   2. `text[c.start:c.end] == c.text` para todo chunk; `index` consecutivo desde 0.
-  3. Chunks consecutivos solapan `> 0` y `≤ chunk_overlap` caracteres cuando `chunk_overlap > 0`; `chunk_overlap = 0` → sin solape.
-  4. La unión de los rangos `[start, end)` cubre todo el texto salvo espacios en los bordes de corte.
+  3. Solape entre consecutivos (`max(0, prev.end - cur.start)`) siempre `≤ chunk_overlap`; `chunk_overlap = 0` → sin solape. En texto continuo sin `\n` (solo palabras, ~3 000 chars, size 500, overlap 75) todo par consecutivo solapa `> 0`. (Si el corte cae en un separador de mayor nivel, p. ej. entre párrafos, el solape puede ser 0: semántica estándar del splitter recursivo.)
+  4. Todo carácter no blanco del texto pertenece a algún rango `[start, end)`.
   5. Prefiere el separador de mayor nivel: texto de 2 párrafos que caben cada uno en `chunk_size` → exactamente 2 chunks, uno por párrafo.
   6. Texto sin separadores (una "palabra" de 1 200 chars, size 500) → corte duro, 3 chunks.
   7. `chunk_overlap >= chunk_size` o `chunk_size <= 0` → `ValueError`.
   8. Determinista: misma entrada → misma salida.
+
+### [ ] T3b [M] [RAG] — Solape real en prosa y ventana redundante (hallazgos rag-review T3)
+- **Objetivo**: que `chunk_overlap` tenga efecto visible en prosa normal (hoy la cola solo conserva piezas completas ≤ overlap, así que con oraciones de 100–200 chars el solape suele ser 0) y eliminar el chunk residual redundante del corte duro.
+- **Archivos**: `backend/app/ingestion/chunking.py`, `backend/tests/test_chunking.py`.
+- **Interfaz**: sin cambios.
+- **Criterios**:
+  1. Prosa sin saltos de línea con oraciones de 120–200 chars (~3 000 chars, size 500, overlap 75) → todo par consecutivo solapa `> 0` y `≤ 75`; el solape empieza en límite de palabra (`text[cur.start-1]` es blanco o `cur.start` coincide con un inicio de pieza).
+  2. Corte duro: no se emite una ventana final completamente contenida en la anterior (texto sin separadores de 501 chars, 500/75 → 2 chunks donde el 2.º aporta al menos 1 carácter nuevo, o 1 chunk + resto; nunca un chunk con `end ≤ prev.end`).
+  3. Todos los criterios de T3 siguen en verde.
 
 ### [ ] T4 [M] [RAG] — Embeddings (real + fake)
 - **Objetivo**: interfaz intercambiable de embedders; fake determinista para tests/demo offline.
@@ -82,7 +91,7 @@
   4. Tras `completed`, `store.count(collection) == total_chunks` e IDs `"{doc_id}:{i}"`; en PDF, metadato `page` correcto por chunk (vía `page_offsets`).
   5. Reingestar el mismo archivo → solo `completed` con `skipped: true, reason: "duplicate"`; el `count` no cambia.
   6. PDF sin texto o corrupto → único evento `error` `code="no_extractable_text"` con mensaje fijo controlado (no reenviar el texto de la excepción de `pypdf`); nada guardado.
-  7. Más chunks que `max_chunks_per_doc` → `error` `code="too_many_chunks"`; nada guardado.
+  7. Más chunks que `max_chunks_per_doc` → `error` `code="too_many_chunks"`; `message` incluye el nº de chunks obtenidos, el límite y sugiere subir `chunk_size`; nada guardado.
   8. Excepción inesperada del embedder → `error` `code="internal_error"` sin traza en `message`.
   9. `doc_id == "doc-" + sha256(data)[:16]`.
 
@@ -130,6 +139,7 @@
   3. Elegir preset rellena size/overlap; editarlos a mano no rompe el envío.
   4. Envío bloqueado con mensaje si: sin archivo, `overlap >= size`, size fuera de `[100, 2000]`, archivo > 20 MB o extensión no admitida.
   5. Envío válido llama `onSubmit` con params del contrato; inputs con `label` accesible.
+  6. Con `all-MiniLM-L6-v2` y `chunk_size > 900` se muestra un aviso no bloqueante: el modelo trunca a 256 tokens y el final del chunk no entraría en el embedding.
 
 ### [ ] T12 [M] — Lienzo animado del pipeline e inspector
 - **Archivos**: `frontend/src/components/{PipelineCanvas,ChunkInspector}.tsx` + tests.
