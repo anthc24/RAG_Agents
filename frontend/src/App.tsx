@@ -55,7 +55,7 @@ export default function App() {
     <main>
       <h1>RAG Visual</h1>
       <IngestForm onSubmit={handleSubmit} disabled={running} />
-      {httpError && <p role="alert">{httpError}</p>}
+      {httpError && <p role="alert" className="error">{httpError}</p>}
       <PipelineCanvas state={state} />
     </main>
   );

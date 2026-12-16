@@ -176,6 +176,18 @@
   8. Tras `chunking` y hasta el primer `embedding`, el nodo Embeddings muestra un estado de espera accesible ("Cargando modelo de embeddings…", `aria-busy="true"`): en frío el modelo real tarda ~11 s sin emitir eventos (medido en VERIFY T7).
 - **Pendiente (review T12, no bloqueante)**: con 2000 chunks cada evento `embedding` re-renderiza todas las tarjetas (sin memo/virtualización); medir en la comprobación manual de T13 y memoizar la tarjeta si va lento. Un `error` durante `storing` se marca en el nodo Embeddings (el evento no trae la etapa).
 
+### [x] T12b [M] — Estilo visual del lienzo y nodo final completado
+- **Estado**: 77/77 tests, build OK, review APPROVED. Commit a petición del usuario **antes** de la verificación visual (pendiente en P1).
+- **Origen**: comprobación manual T13 — la UI se ve como HTML sin estilos y "Base Vectorial" no se marca ✓ al terminar (queda `active` con `scale 1.05`, descolocada).
+- **Archivos**: `frontend/src/components/PipelineCanvas.tsx`, `frontend/src/App.tsx`, `frontend/src/styles.css` (nuevo, importado en `main.tsx`), `PipelineCanvas.test.tsx`.
+- **Criterios**:
+  1. Con `currentStage === "completed"` los 4 nodos tienen `data-status="done"` y ninguno `aria-current`. En `storing` Base Vectorial sigue `active`.
+  2. Los nodos se muestran en fila horizontal con conectores (flechas) entre ellos; color/borde distinto por `data-status` (`pending` atenuado, `active` resaltado con pulso suave, `done` con ✓ verde). Pulso desactivado con `prefers-reduced-motion`.
+  3. Tarjetas de chunk en cuadrícula responsive; inspector en panel separado; vector en fuente monoespaciada.
+  4. Formulario en columna/rejilla con labels encima de los campos; opciones avanzadas plegables.
+  5. Sin dependencias nuevas (CSS plano). Los 76 tests existentes siguen en verde.
+- **Verificación visual**: captura en navegador con un `.txt` de prueba (fake) antes de cerrar.
+
 ### [x] T13 [S] — Integración App + README (verificación manual)
 - **Estado**: código + README hechos (71 tests frontend + `App.integration.test.tsx`, 157 backend, build OK, uvicorn+health comprobados). **Pendiente**: checklist manual con PDF real (lo ejecuta el usuario) → cierra la Etapa 1.
 - **Archivos**: `frontend/src/App.tsx`, `README.md`. Sin RED (cableado + docs); VERIFY = suites completas.

@@ -43,8 +43,15 @@ test.each([
   (done as string[]).forEach((d) => expect(node(d)).toHaveAttribute("data-status", "done"));
 });
 
-test("completed: etapa Base Vectorial activa (crit 1)", () => {
+test("completed: los 4 nodos done y sin aria-current (T12b crit 1)", () => {
   render(<PipelineCanvas state={build(parsing, chunking, embedding("minilm"), storing, completed())} />);
+  ["document", "chunks", "embeddings", "vectordb"].forEach((n) => expect(node(n)).toHaveAttribute("data-status", "done"));
+  expect(document.querySelector("[aria-current]")).toBeNull();
+});
+
+test("storing: vectordb sigue active con aria-current=step (T12b crit 1)", () => {
+  render(<PipelineCanvas state={build(parsing, chunking, embedding("minilm"), storing)} />);
+  expect(node("vectordb")).toHaveAttribute("data-status", "active");
   expect(node("vectordb")).toHaveAttribute("aria-current", "step");
 });
 

@@ -16,8 +16,8 @@ function activeIndex(s: PipelineState): number {
     case "parsing": return 0;
     case "chunking": return 1;
     case "embedding": return 2;
-    case "storing":
-    case "completed": return 3;
+    case "storing": return 3;
+    case "completed": return NODES.length; // todos done, ninguno activo
     case "error": // el error no dice en qué etapa: se infiere de los datos ya recibidos
       return s.embeddingModel ? 2 : s.chunks.length ? 1 : s.document ? 0 : -1;
     default: return -1;
@@ -44,7 +44,7 @@ export function PipelineCanvas({ state: s }: { state: PipelineState }) {
                 data-status={status}
                 aria-current={status === "active" ? "step" : undefined}
                 aria-busy={id === "embeddings" && waiting ? true : undefined}
-                animate={{ scale: status === "active" ? 1.05 : 1, opacity: status === "pending" ? 0.5 : 1 }}
+                animate={{ opacity: status === "pending" ? 0.5 : 1 }}
               >
                 <strong>{name}</strong>
                 {status === "done" && <span aria-hidden> ✓</span>}
@@ -73,8 +73,8 @@ export function PipelineCanvas({ state: s }: { state: PipelineState }) {
             );
           })}
         </ol>
-        {s.skipped && <p>Documento ya indexado</p>}
-        {s.error && <p role="alert">{s.error.message}</p>}
+        {s.skipped && <p className="notice">Documento ya indexado</p>}
+        {s.error && <p role="alert" className="error">{s.error.message}</p>}
         <div className="chunk-cards">
           {s.chunks.map((c) => (
             <motion.button

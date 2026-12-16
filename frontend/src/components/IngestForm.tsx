@@ -56,7 +56,7 @@ export function IngestForm({ onSubmit, disabled = false }: Props) {
   };
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <form className="ingest-form" onSubmit={handleSubmit} noValidate>
       <label>
         Archivo
         <input type="file" accept=".pdf,.txt,.md" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
@@ -93,7 +93,7 @@ export function IngestForm({ onSubmit, disabled = false }: Props) {
         </select>
       </label>
       {model === "all-MiniLM-L6-v2" && size > 900 && (
-        <p role="status">Aviso: este modelo trunca a 256 tokens; el texto sobrante del chunk no se vectoriza.</p>
+        <p role="status" className="notice">Aviso: este modelo trunca a 256 tokens; el texto sobrante del chunk no se vectoriza.</p>
       )}
       <label>
         Colección
@@ -110,8 +110,8 @@ export function IngestForm({ onSubmit, disabled = false }: Props) {
           Limpieza de texto
         </label>
       </details>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={disabled}>Ingestar</button>
+      {error && <p role="alert" className="error">{error}</p>}
+      <button type="submit" className="primary" disabled={disabled}>Ingestar</button>
     </form>
   );
 }
