@@ -105,10 +105,10 @@
   12. *(rag-review T6)* Duplicado subido con **otro nombre**: `completed.skipped` incluye `existing_filename` = nombre original y `vector_dimensions` = dimensión guardada en la colección (no la del embedder actual).
   13. *(rag-review T6)* Si `upsert` falla tras escribir parte de los vectores (store stub que escribe el primer lote y luego lanza) → `error` `internal_error` y `store.has_document(...) == 0`.
 
-### [ ] T7 [M] — Endpoints HTTP + SSE
+### [x] T7 [M] — Endpoints HTTP + SSE
 - **Objetivo**: exponer el pipeline vía `POST /api/ingest` (SSE) y `GET /api/collections`.
 - **Archivos**: `backend/app/api.py`, `backend/app/main.py`, `backend/tests/test_api.py`.
-- **Interfaz**: dependencias `get_settings`, `get_store() -> ChromaStore`, `get_embedder` sobreescribibles en tests.
+- **Interfaz**: dependencias `get_settings`, `get_store() -> ChromaStore` sobreescribibles en tests (`get_embedder` se llama directo: es perezoso y los tests usan `fake`).
 - **Contrato**: `contracts/ingestion-api.md` §1–2.
 - **Criterios**:
   1. `POST /api/ingest` (`.txt`, `embedding_model=fake`) → `200`, `content-type: text/event-stream`, eventos `event: <stage>\ndata: <json>\n\n` en el orden del contrato; JSON en una sola línea con `ensure_ascii=False` (el evento `chunking` llega a ~1,1 MB con 2000 chunks; texto con acentos llega legible).
@@ -162,6 +162,7 @@
   5. Base Vectorial muestra `stored` y `collectionCount`; `skipped` muestra "Documento ya indexado"; `error` muestra `message` en `role="alert"`.
   6. Animaciones (Framer Motion) respetan `prefers-reduced-motion`.
   7. Si `embedding_model == "fake"`, aviso fijo visible: "Embeddings simulados (hash, no semánticos): solo coincide el texto idéntico" (rag-review T4).
+  8. Tras `chunking` y hasta el primer `embedding`, el nodo Embeddings muestra un estado de espera accesible ("Cargando modelo de embeddings…", `aria-busy="true"`): en frío el modelo real tarda ~11 s sin emitir eventos (medido en VERIFY T7).
 
 ### [ ] T13 [S] — Integración App + README (verificación manual)
 - **Archivos**: `frontend/src/App.tsx`, `README.md`. Sin RED (cableado + docs); VERIFY = suites completas.
