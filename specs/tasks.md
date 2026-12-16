@@ -118,7 +118,7 @@
   5. `GET /api/collections` refleja la colección creada (`name, embedding_model, dimensions, count`).
   6. CORS permite el origen de `CORS_ORIGINS` y no usa `*`.
 
-### [ ] T8 [S] [RAG] — Test E2E "Hecho" de la Etapa 1
+### [x] T8 [S] [RAG] — Test E2E "Hecho" de la Etapa 1
 - **Objetivo**: cubrir spec §7.1 (AGENTS §10.4).
 - **Archivos**: `backend/tests/test_e2e_stage1.py` (solo test; si pasa en RED por estar ya implementado, se registra y se sigue a REVIEW).
 - **Criterios**: subir `.txt` vía API con `fake` → `completed` → nuevo `ChromaStore` mismo path → búsqueda con el texto de un chunk lo devuelve top-1. Sin red, `pytest -m "not slow"`.
