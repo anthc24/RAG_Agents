@@ -168,6 +168,7 @@
   8. Tras `chunking` y hasta el primer `embedding`, el nodo Embeddings muestra un estado de espera accesible ("Cargando modelo de embeddings…", `aria-busy="true"`): en frío el modelo real tarda ~11 s sin emitir eventos (medido en VERIFY T7).
 - **Pendiente (review T12, no bloqueante)**: con 2000 chunks cada evento `embedding` re-renderiza todas las tarjetas (sin memo/virtualización); medir en la comprobación manual de T13 y memoizar la tarjeta si va lento. Un `error` durante `storing` se marca en el nodo Embeddings (el evento no trae la etapa).
 
-### [ ] T13 [S] — Integración App + README (verificación manual)
+### [x] T13 [S] — Integración App + README (verificación manual)
+- **Estado**: código + README hechos (71 tests frontend + `App.integration.test.tsx`, 157 backend, build OK, uvicorn+health comprobados). **Pendiente**: checklist manual con PDF real (lo ejecuta el usuario) → cierra la Etapa 1.
 - **Archivos**: `frontend/src/App.tsx`, `README.md`. Sin RED (cableado + docs); VERIFY = suites completas.
 - **Criterios**: `App` conecta `IngestForm → streamIngest → pipelineReducer → PipelineCanvas`, deshabilita el form durante la ingesta y muestra errores HTTP. `README.md` documenta instalación, `.env`, arranque backend/frontend, tests y el checklist manual de spec §7.2.
