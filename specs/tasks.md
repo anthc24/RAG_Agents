@@ -130,7 +130,7 @@
 - **Criterios**: `npm test` (vitest + jsdom + Testing Library) pasa un smoke test: `App` renderiza el título "RAG Visual". Proxy de Vite `/api` → `http://localhost:8000`. `frontend/.gitignore` excluye `node_modules/` y `dist/`.
 - **Nota SDD**: sin RED previo (configuración: sin vitest instalado un test solo fallaría por setup). Orden: GREEN del esqueleto → el `tester` escribe el smoke test y verifica.
 
-### [ ] T10 [M] — Cliente SSE y reducer de estado del pipeline
+### [x] T10 [M] — Cliente SSE y reducer de estado del pipeline
 - **Objetivo**: consumir el stream del `POST` y convertir eventos en estado de UI.
 - **Archivos**: `frontend/src/api/{contract.ts,ingestClient.ts}`, `frontend/src/state/pipelineReducer.ts` + tests.
 - **Interfaz**: `parseSSE(chunk: string, buffer: string) -> {events: IngestEvent[], rest: string}`; `streamIngest(file: File, params: IngestParams, onEvent: (e: IngestEvent) => void, signal?: AbortSignal) -> Promise<void>` (rechaza con `{status, detail}` si la respuesta no es 200); `pipelineReducer(state, event) -> PipelineState`, `initialPipelineState`.
@@ -151,6 +151,7 @@
   4. Envío bloqueado con mensaje si: sin archivo, `overlap >= size`, size fuera de `[100, 2000]`, archivo > 20 MB o extensión no admitida.
   5. Envío válido llama `onSubmit` con params del contrato; inputs con `label` accesible.
   6. Con `all-MiniLM-L6-v2` y `chunk_size > 900` se muestra un aviso no bloqueante: el modelo trunca a 256 tokens y el final del chunk no entraría en el embedding.
+- **Nota (de T10)**: `streamIngest` rechaza con `{status, detail}`; en 422 FastAPI `detail` puede ser una lista, no un string. Quien muestre el error (T13) debe tolerarlo.
 
 ### [ ] T12 [M] — Lienzo animado del pipeline e inspector
 - **Archivos**: `frontend/src/components/{PipelineCanvas,ChunkInspector}.tsx` + tests.
