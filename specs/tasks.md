@@ -68,7 +68,7 @@
   6. Importar `app.embeddings` **no** importa `sentence_transformers` (comprobar `sys.modules`).
   7. `@pytest.mark.slow`: `SentenceTransformerEmbedder` devuelve 384 dims y norma 1 (excluido por defecto).
 
-### [ ] T5 [M] [RAG] — Vector store ChromaDB persistente
+### [x] T5 [M] [RAG] — Vector store ChromaDB persistente
 - **Objetivo**: envolver Chroma con la regla colección = un modelo y operaciones `upsert/search/list/delete`.
 - **Archivos**: `backend/app/vector_store.py`, `backend/tests/test_vector_store.py`.
 - **Interfaz**: `ChromaStore(path: str)`; métodos `ensure_collection(name, embedding_model, dimensions) -> None`; `upsert(name, ids, vectors, documents, metadatas) -> None`; `search(name, query_vector, top_k=5) -> list[SearchHit]` (dataclass `id, text, score, metadata`); `count(name) -> int`; `has_document(name, doc_id) -> int` (nº de chunks guardados, 0 si no); `list_collections() -> list[dict]` (forma de `GET /api/collections`); `delete_document(name, doc_id) -> int`; excepción `EmbeddingModelMismatch`.
@@ -79,6 +79,9 @@
   4. **Persistencia**: datos escritos con un `ChromaStore` se leen con otro nuevo sobre el mismo `path` (`tmp_path`).
   5. Metadatos con valor `None` se omiten al guardar (no falla Chroma).
   6. `has_document`, `count`, `delete_document` y `list_collections` reflejan el estado real.
+  7. *(rag-review T5)* La métrica efectiva es coseno: dos vectores ortogonales normalizados → `score ≈ 0` (±1e-3), no `-1` (que sería L2).
+  8. *(rag-review T5)* `upsert` trocea en lotes de `client.get_max_batch_size()`: con `tope + 1` vectores (tope real 5461 en chromadb 1.5.9; no se puede parchear porque lo valida el binding Rust) se guardan todos.
+  9. *(rag-review T5)* `search` con `top_k` mayor que el nº de vectores devuelve todos sin error; colección vacía → `[]`.
 
 ### [ ] T6 [M] [RAG] — Pipeline de ingesta (generador de eventos)
 - **Objetivo**: orquestar load → chunk → embed (por lotes) → store emitiendo los eventos del contrato §2.
