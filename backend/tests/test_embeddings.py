@@ -95,3 +95,25 @@ def test_sentence_transformer_real_model():
     v = SentenceTransformerEmbedder().embed(["hola"])[0]
     assert len(v) == 384
     assert abs(_norm(v) - 1) < 1e-3
+
+
+@pytest.mark.slow
+def test_sentence_transformer_gpu_matches_cpu():
+    torch = pytest.importorskip("torch")
+    st = pytest.importorskip("sentence_transformers")
+    if not torch.cuda.is_available():
+        pytest.skip("CUDA no disponible")
+    texts = [
+        "La capital de Francia es París.",
+        "El gato duerme sobre el sofá durante toda la tarde.",
+        "Los embeddings representan el significado del texto como vectores.",
+        "Mañana lloverá en la costa, según el pronóstico del tiempo.",
+    ]
+    emb = SentenceTransformerEmbedder()
+    gpu = emb.embed(texts)
+    assert next(emb._model.parameters()).device.type == "cuda"
+    cpu = st.SentenceTransformer("all-MiniLM-L6-v2", device="cpu").encode(
+        texts, normalize_embeddings=True
+    )
+    for g, c in zip(gpu, cpu):
+        assert _cos(g, [float(x) for x in c]) >= 0.9999

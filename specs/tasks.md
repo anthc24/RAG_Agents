@@ -67,6 +67,8 @@
   5. `get_embedder("fake")` devuelve `FakeEmbedder`; nombre desconocido → `UnknownEmbeddingModel`.
   6. Importar `app.embeddings` **no** importa `sentence_transformers` (comprobar `sys.modules`).
   7. `@pytest.mark.slow`: `SentenceTransformerEmbedder` devuelve 384 dims y norma 1 (excluido por defecto).
+  8. `@pytest.mark.slow` (si `torch.cuda.is_available()`; si no, skip): el modelo se carga en `cuda`, y el mismo texto embebido en CPU y en GPU da coseno ≥ 0.9999 (la colección guarda el modelo, no el dispositivo).
+- **Estado**: cerrada tras reapertura — 7 y 8 PASS con torch 2.11.0+cu128 + sentence-transformers 6.3.0 en RTX 4060 (2000×500 chars: GPU 2.7 s vs CPU 26 s; coseno CPU/GPU ≥ 0.9999). Ejecutar con `pytest -m slow`. La instalación con GPU se documenta en README (T13); `pyproject.toml` no fija PyTorch CUDA (la app debe funcionar sin NVIDIA).
 
 ### [x] T5 [M] [RAG] — Vector store ChromaDB persistente
 - **Objetivo**: envolver Chroma con la regla colección = un modelo y operaciones `upsert/search/list/delete`.
