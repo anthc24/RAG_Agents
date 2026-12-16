@@ -193,6 +193,18 @@
 - **Archivos**: `frontend/src/App.tsx`, `README.md`. Sin RED (cableado + docs); VERIFY = suites completas.
 - **Criterios**: `App` conecta `IngestForm → streamIngest → pipelineReducer → PipelineCanvas`, deshabilita el form durante la ingesta y muestra errores HTTP. `README.md` documenta instalación, `.env`, arranque backend/frontend, tests y el checklist manual de spec §7.2.
 
+### [x] T14 [S] — Infraestructura E2E con Playwright + verificación visual
+- **Estado**: E2E PASS (Chromium headless, 4,6 s, 0 errores de consola); vitest 77/77; capturas revisadas por el orquestador → verificación visual de T12b hecha.
+- **Objetivo**: prueba repetible en navegador real (Chromium headless) del flujo Etapa 1 y capturas para revisión visual (cierra la verificación visual de T12b).
+- **Archivos**: implementer-frontend → `frontend/package.json` (+lock: `@playwright/test` dev, script `test:e2e`), `frontend/vite.config.ts` (vitest excluye `e2e/**`), `frontend/.gitignore` (`test-results/`, `playwright-report/`). tester → `frontend/playwright.config.ts`, `frontend/e2e/stage1.spec.ts`, capturas en `tmp/e2e-screenshots/`.
+- **Criterios**:
+  1. `npm test` sigue ejecutando solo vitest (77 tests) y no recoge `e2e/**`; `npm run build` OK.
+  2. `npm run test:e2e` levanta uvicorn (`:8000`, `EMBEDDING_MODEL=fake`, `CHROMA_PATH` bajo `tmp/`) y vite (`:5173`) vía `webServer` con `reuseExistingServer: false`, y los apaga al terminar.
+  3. E2E: sube un `.txt` (fixture generado en el test) con modelo `fake`; los 4 nodos acaban `data-status="done"`; aparece el aviso de embeddings simulados; clic en un chunk abre el inspector con `<mark>`; re-subir el mismo archivo muestra "Documento ya indexado".
+  4. 0 errores de `console.error`/`pageerror` durante el flujo.
+  5. Capturas en `tmp/e2e-screenshots/` (formulario inicial, pipeline completado, inspector abierto) revisadas por el orquestador.
+- **Nota**: requiere que el usuario pare sus servidores en `:8000`/`:5173` antes de ejecutar el E2E.
+
 ## Pendientes no bloqueantes (consolidado tras T13)
 
 | # | Origen | Pendiente | Destino propuesto |
@@ -206,4 +218,5 @@
 | P7 | T5 | Carrera entre `ensure_collection` concurrentes (misma colección nueva) | Etapa 2 |
 | P8 | T3/T3b | Separadores de oración (`". "` corta "Sr."; sin `?`/`!`); solape 0 entre párrafos | Etapa 3 (comparador de chunking) |
 | P9 | T6 | Límite 2000 chunks ≈ 0,9 MB de texto con size 500 | Documentado en README; revisar si se piden docs largos |
+| P11 | T14 | Duplicado (`skipped`): los nodos quedan vacíos y Base Vectorial no muestra `collectionCount` (solo se pinta si `stored > 0`) | Mejora menor de UI |
 | P10 | T7 | Confirmar que no quedó uvicorn en :8765 ni dir temporal de Chroma en scratchpad | Usuario (higiene local) |
