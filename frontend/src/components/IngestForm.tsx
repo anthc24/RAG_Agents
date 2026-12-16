@@ -27,7 +27,8 @@ export function IngestForm({ onSubmit, disabled = false }: Props) {
     if (file.size > MAX_BYTES) return "El archivo supera los 20 MB.";
     if (!Number.isInteger(size) || size < 100 || size > 2000) return "El tamaño de chunk debe estar entre 100 y 2000.";
     if (!Number.isInteger(overlap) || overlap < 0 || overlap >= size) return "El solapamiento debe ser ≥ 0 y menor que el tamaño de chunk.";
-    if (!collection.trim()) return "La colección no puede estar vacía.";
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{1,61}[a-zA-Z0-9]$/.test(collection.trim()))
+      return "Nombre de colección inválido: usa 3–63 caracteres (letras, números, ., _ o -), empezando y terminando por letra o número";
     let seps: unknown;
     try {
       seps = JSON.parse(separators);
@@ -48,7 +49,7 @@ export function IngestForm({ onSubmit, disabled = false }: Props) {
       chunk_size: size,
       chunk_overlap: overlap,
       embedding_model: model,
-      collection_name: collection,
+      collection_name: collection.trim(),
       separators: r.seps,
       text_cleaning: cleaning,
     });

@@ -196,3 +196,26 @@ describe("IngestForm - separadores inválidos", () => {
     expect(o).not.toHaveBeenCalled();
   });
 });
+
+describe("IngestForm - validación de collection_name (T11b)", () => {
+  const setName = (v: string) =>
+    fireEvent.change(screen.getByLabelText(/colección/i), { target: { value: v } });
+  test.each(["mi coleccion", "ab", "apuntes-ñ", "-docs"])("nombre inválido %j bloquea", (name) => {
+    const o = setup();
+    upload(file());
+    setName(name);
+    submit();
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/3/);
+    expect(alert).toHaveTextContent(/63/);
+    expect(o).not.toHaveBeenCalled();
+  });
+  test("' docs ' se recorta y se envía", () => {
+    const o = setup();
+    upload(file());
+    setName(" docs ");
+    submit();
+    expect(o).toHaveBeenCalledTimes(1);
+    expect(o.mock.calls[0][1]).toMatchObject({ collection_name: "docs" });
+  });
+});

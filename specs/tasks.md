@@ -152,7 +152,15 @@
   5. Envío válido llama `onSubmit` con params del contrato; inputs con `label` accesible.
   6. Con `all-MiniLM-L6-v2` y `chunk_size > 900` se muestra un aviso no bloqueante: el modelo trunca a 256 tokens y el final del chunk no entraría en el embedding.
 - **Nota (de T10)**: `streamIngest` rechaza con `{status, detail}`; en 422 FastAPI `detail` puede ser una lista, no un string. Quien muestre el error (T13) debe tolerarlo.
-- **Pendiente (review T11, no bloqueante)**: `collection_name` solo se valida como no vacío; la regex del contrato y el `trim()` al enviar se delegan al 422 del backend. Mejora opcional futura.
+- **Pendiente (review T11, no bloqueante)**: `collection_name` solo se valida como no vacío → resuelto en T11b.
+
+### [x] T11b [S] — Validación de `collection_name` en el formulario (P3)
+- **Archivos**: `frontend/src/components/IngestForm.tsx` + `IngestForm.test.tsx`.
+- **Criterios**:
+  1. `"mi coleccion"`, `"ab"`, `"apuntes-ñ"` y `"-docs"` → envío bloqueado con un único `role="alert"` que menciona `3` y `63` caracteres; no se llama `onSubmit`.
+  2. `" docs "` → válido; `onSubmit` recibe `collection_name: "docs"` (trim).
+  3. Regex del contrato: `^[a-zA-Z0-9][a-zA-Z0-9._-]{1,61}[a-zA-Z0-9]$`. Los tests existentes siguen en verde.
+- **Nota SDD**: `[S]` pero con RED (tiene lógica verificable); sin review.
 
 ### [x] T12 [M] — Lienzo animado del pipeline e inspector
 - **Archivos**: `frontend/src/components/{PipelineCanvas,ChunkInspector}.tsx` + tests.
@@ -172,3 +180,18 @@
 - **Estado**: código + README hechos (71 tests frontend + `App.integration.test.tsx`, 157 backend, build OK, uvicorn+health comprobados). **Pendiente**: checklist manual con PDF real (lo ejecuta el usuario) → cierra la Etapa 1.
 - **Archivos**: `frontend/src/App.tsx`, `README.md`. Sin RED (cableado + docs); VERIFY = suites completas.
 - **Criterios**: `App` conecta `IngestForm → streamIngest → pipelineReducer → PipelineCanvas`, deshabilita el form durante la ingesta y muestra errores HTTP. `README.md` documenta instalación, `.env`, arranque backend/frontend, tests y el checklist manual de spec §7.2.
+
+## Pendientes no bloqueantes (consolidado tras T13)
+
+| # | Origen | Pendiente | Destino propuesto |
+| :- | :- | :- | :- |
+| P1 | T13 | Checklist manual con PDF real | **Ahora** (cierra Etapa 1) |
+| P2 | T12 | Re-render de todas las tarjetas en cada `embedding` (2000 chunks) | Ahora, solo si P1 muestra lentitud |
+| P3 | T11 | ~~`collection_name` sin regex ni `trim()` en el form~~ | **Hecho en T11b** |
+| P4 | T12 | `error` en `storing` se marca en nodo Embeddings | Etapa 3 (añadir `stage` al payload de `error`) |
+| P5 | T10 | `parseSSE`: frame malformado → `SyntaxError`, no `{status, detail}`; reducer ignora `existing_filename` | Etapa 3 / si se muestra el duplicado |
+| P6 | T5/T6 | Consulta debe validar modelo+dimensión de la colección; `top_k > 0` | **Etapa 2** (obligatorio, regla §10.3.1) |
+| P7 | T5 | Carrera entre `ensure_collection` concurrentes (misma colección nueva) | Etapa 2 |
+| P8 | T3/T3b | Separadores de oración (`". "` corta "Sr."; sin `?`/`!`); solape 0 entre párrafos | Etapa 3 (comparador de chunking) |
+| P9 | T6 | Límite 2000 chunks ≈ 0,9 MB de texto con size 500 | Documentado en README; revisar si se piden docs largos |
+| P10 | T7 | Confirmar que no quedó uvicorn en :8765 ni dir temporal de Chroma en scratchpad | Usuario (higiene local) |
