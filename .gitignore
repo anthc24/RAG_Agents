@@ -33,6 +33,9 @@ node_modules/
 dist/
 .vite/
 
+# --- Claude Code: configuración personal (la compartida es .claude/settings.json) ---
+.claude/settings.local.json
+
 # --- Editor y sistema operativo ---
 .vscode/
 .idea/
