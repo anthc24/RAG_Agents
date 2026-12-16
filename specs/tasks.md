@@ -1,0 +1,147 @@
+# Tareas — Etapa 1
+
+> Spec: [etapa-1-spec.md](etapa-1-spec.md) · Contrato: [contracts/ingestion-api.md](contracts/ingestion-api.md)
+> Ciclo por tarea: RED → GREEN → VERIFY → REVIEW → COMMIT. Una tarea a la vez, en orden.
+> Etiquetas: `[S]` pequeña (sin explorer ni review) · `[M]` normal · `[RAG]` añade `rag-pipeline-reviewer`.
+> Tests backend: `backend/tests/`, pytest. Tests frontend: `frontend/src/**/*.test.ts(x)`, vitest + Testing Library.
+
+## Backend
+
+### [ ] T1 [S] — Esqueleto backend y configuración
+- **Objetivo**: proyecto FastAPI arrancable con settings por entorno.
+- **Archivos**: `backend/pyproject.toml`, `backend/app/{__init__,config,main}.py`, `.env.example`, `.gitignore`, `backend/tests/{conftest,test_config}.py`.
+- **Interfaz**: `app.config.Settings` (dataclass: `max_file_size_mb, max_chunks_per_doc, chroma_path, embedding_model, embedding_batch_size, cors_origins: list[str]`), `app.config.get_settings() -> Settings`, `app.main.create_app() -> FastAPI`.
+- **Contrato**: `GET /api/health` → `200 {"status":"ok"}`.
+- **Criterios**:
+  1. Sin variables de entorno, `get_settings()` devuelve los defaults de spec §5.
+  2. `MAX_FILE_SIZE_MB=5` y `CORS_ORIGINS=a,b` se reflejan (`5`, `["a","b"]`).
+  3. `GET /api/health` responde `200 {"status":"ok"}`.
+  4. `.env.example` lista las 6 variables; `.gitignore` incluye `.env` y `data/`.
+  5. `pyproject.toml` declara markers `unit`, `integration`, `slow`.
+
+### [ ] T2 [M] — Extracción de texto y limpieza
+- **Objetivo**: convertir bytes de `.pdf/.txt/.md` en texto limpio con offsets de página.
+- **Archivos**: `backend/app/ingestion/{__init__,loaders}.py`, `backend/tests/test_loaders.py`.
+- **Interfaz**: `load_document(filename: str, data: bytes, clean: bool = True) -> LoadedDocument` (dataclass `text, file_type: "pdf"|"txt"|"md", pages: int|None, page_offsets: list[int]|None`); `clean_text(text: str) -> str`; excepciones `UnsupportedFileType`, `NoExtractableText`.
+- **Criterios**:
+  1. `.txt` y `.md` UTF-8 se leen literal (con `clean=False`); extensión en mayúsculas (`A.TXT`) se acepta.
+  2. Extensión no soportada (`.docx`) → `UnsupportedFileType`.
+  3. PDF con texto → `pages` correcto y `page_offsets[i]` = offset de inicio de la página `i+1` en `text`.
+  4. PDF sin texto (p. ej. `PdfWriter().add_blank_page`) → `NoExtractableText` con `"OCR"` en el mensaje.
+  5. Texto con < 20 caracteres no blancos → `NoExtractableText`.
+  6. `clean_text`: colapsa espacios/tabs repetidos, normaliza `\r\n`→`\n`, reduce ≥3 saltos a 2, une palabras cortadas por guion a final de línea (`"pala-\nbra"`→`"palabra"`), `strip()` final.
+
+### [ ] T3 [M] [RAG] — Chunking recursivo
+- **Objetivo**: dividir texto respetando separadores, tamaño y solapamiento, con offsets reales.
+- **Archivos**: `backend/app/ingestion/chunking.py`, `backend/tests/test_chunking.py`.
+- **Interfaz**: `recursive_chunk(text: str, chunk_size: int, chunk_overlap: int, separators: list[str] = DEFAULT_SEPARATORS) -> list[Chunk]`; dataclass `Chunk(index: int, text: str, start: int, end: int)`; `DEFAULT_SEPARATORS = ["\n\n", "\n", ". ", " ", ""]`.
+- **Criterios**:
+  1. Ningún chunk supera `chunk_size` caracteres; ninguno vacío ni solo espacios.
+  2. `text[c.start:c.end] == c.text` para todo chunk; `index` consecutivo desde 0.
+  3. Chunks consecutivos solapan `> 0` y `≤ chunk_overlap` caracteres cuando `chunk_overlap > 0`; `chunk_overlap = 0` → sin solape.
+  4. La unión de los rangos `[start, end)` cubre todo el texto salvo espacios en los bordes de corte.
+  5. Prefiere el separador de mayor nivel: texto de 2 párrafos que caben cada uno en `chunk_size` → exactamente 2 chunks, uno por párrafo.
+  6. Texto sin separadores (una "palabra" de 1 200 chars, size 500) → corte duro, 3 chunks.
+  7. `chunk_overlap >= chunk_size` o `chunk_size <= 0` → `ValueError`.
+  8. Determinista: misma entrada → misma salida.
+
+### [ ] T4 [M] [RAG] — Embeddings (real + fake)
+- **Objetivo**: interfaz intercambiable de embedders; fake determinista para tests/demo offline.
+- **Archivos**: `backend/app/embeddings.py`, `backend/tests/test_embeddings.py`.
+- **Interfaz**: `Protocol Embedder` (`name: str`, `dimensions: int`, `embed(texts: list[str]) -> list[list[float]]`); `FakeEmbedder(dimensions=384)` (`name="fake"`); `SentenceTransformerEmbedder(model_name="all-MiniLM-L6-v2")` (import perezoso, `normalize_embeddings=True`); `get_embedder(name: str) -> Embedder` (cacheado); `UnknownEmbeddingModel`.
+- **Criterios**:
+  1. `FakeEmbedder.embed(["a","b"])` → 2 vectores de 384 floats, norma L2 = 1 (±1e-6).
+  2. Determinista entre instancias y procesos (basado en `hashlib`, no `hash()`).
+  3. Textos distintos → vectores distintos; texto idéntico → similitud coseno 1.
+  4. `embed([])` → `[]`.
+  5. `get_embedder("fake")` devuelve `FakeEmbedder`; nombre desconocido → `UnknownEmbeddingModel`.
+  6. Importar `app.embeddings` **no** importa `sentence_transformers` (comprobar `sys.modules`).
+  7. `@pytest.mark.slow`: `SentenceTransformerEmbedder` devuelve 384 dims y norma 1 (excluido por defecto).
+
+### [ ] T5 [M] [RAG] — Vector store ChromaDB persistente
+- **Objetivo**: envolver Chroma con la regla colección = un modelo y operaciones `upsert/search/list/delete`.
+- **Archivos**: `backend/app/vector_store.py`, `backend/tests/test_vector_store.py`.
+- **Interfaz**: `ChromaStore(path: str)`; métodos `ensure_collection(name, embedding_model, dimensions) -> None`; `upsert(name, ids, vectors, documents, metadatas) -> None`; `search(name, query_vector, top_k=5) -> list[SearchHit]` (dataclass `id, text, score, metadata`); `count(name) -> int`; `has_document(name, doc_id) -> int` (nº de chunks guardados, 0 si no); `list_collections() -> list[dict]` (forma de `GET /api/collections`); `delete_document(name, doc_id) -> int`; excepción `EmbeddingModelMismatch`.
+- **Criterios**:
+  1. `ensure_collection` crea la colección con metadata `embedding_model`, `dimensions`, `hnsw:space=cosine`; llamarla de nuevo con el mismo modelo es idempotente.
+  2. Mismo nombre con otro modelo o dimensión → `EmbeddingModelMismatch` (mensaje con ambos modelos).
+  3. Tras `upsert`, `search` con el vector de un chunk lo devuelve primero con `score ≈ 1`; resultados ordenados por score desc.
+  4. **Persistencia**: datos escritos con un `ChromaStore` se leen con otro nuevo sobre el mismo `path` (`tmp_path`).
+  5. Metadatos con valor `None` se omiten al guardar (no falla Chroma).
+  6. `has_document`, `count`, `delete_document` y `list_collections` reflejan el estado real.
+
+### [ ] T6 [M] [RAG] — Pipeline de ingesta (generador de eventos)
+- **Objetivo**: orquestar load → chunk → embed (por lotes) → store emitiendo los eventos del contrato §2.
+- **Archivos**: `backend/app/pipeline.py`, `backend/tests/test_pipeline.py`.
+- **Interfaz**: `ingest(filename: str, data: bytes, params: IngestParams, embedder: Embedder, store: ChromaStore, settings: Settings) -> Iterator[dict]`; dataclass `IngestParams(chunk_size=500, chunk_overlap=75, collection_name="default", separators=DEFAULT_SEPARATORS, text_cleaning=True)`; `compute_doc_id(data: bytes) -> str`.
+- **Contrato**: sobres y payloads exactamente como `contracts/ingestion-api.md` §2–3.
+- **Criterios** (FakeEmbedder + `tmp_path`):
+  1. `.txt` válido → secuencia `parsing, chunking, embedding×⌈n/batch⌉, storing, completed`; `progress` monótono, `completed.progress == 1.0`.
+  2. Cada evento tiene `stage, progress, doc_id, payload` con las claves del contrato; `chunking.payload.chunks` coincide con `recursive_chunk`.
+  3. `embedding.vectors[*].preview` tiene 8 valores y `vector_dimensions == 384`; `embedded` acumulado llega a `total_chunks`.
+  4. Tras `completed`, `store.count(collection) == total_chunks` e IDs `"{doc_id}:{i}"`; en PDF, metadato `page` correcto por chunk (vía `page_offsets`).
+  5. Reingestar el mismo archivo → solo `completed` con `skipped: true, reason: "duplicate"`; el `count` no cambia.
+  6. PDF sin texto → único evento `error` `code="no_extractable_text"`; nada guardado.
+  7. Más chunks que `max_chunks_per_doc` → `error` `code="too_many_chunks"`; nada guardado.
+  8. Excepción inesperada del embedder → `error` `code="internal_error"` sin traza en `message`.
+  9. `doc_id == "doc-" + sha256(data)[:16]`.
+
+### [ ] T7 [M] — Endpoints HTTP + SSE
+- **Objetivo**: exponer el pipeline vía `POST /api/ingest` (SSE) y `GET /api/collections`.
+- **Archivos**: `backend/app/api.py`, `backend/app/main.py`, `backend/tests/test_api.py`.
+- **Interfaz**: dependencias `get_settings`, `get_store() -> ChromaStore`, `get_embedder` sobreescribibles en tests.
+- **Contrato**: `contracts/ingestion-api.md` §1–2.
+- **Criterios**:
+  1. `POST /api/ingest` (`.txt`, `embedding_model=fake`) → `200`, `content-type: text/event-stream`, eventos `event: <stage>\ndata: <json>\n\n` en el orden del contrato.
+  2. `.docx` → `415`; archivo > `MAX_FILE_SIZE_MB` → `413` (en test con límite bajo vía settings).
+  3. `chunk_overlap >= chunk_size`, `chunk_size` fuera de `[100, 2000]`, `collection_name` inválido, `separators` no-JSON o `embedding_model` desconocido → `422`.
+  4. Colección existente con otro modelo → `409` antes de abrir el stream.
+  5. `GET /api/collections` refleja la colección creada (`name, embedding_model, dimensions, count`).
+  6. CORS permite el origen de `CORS_ORIGINS` y no usa `*`.
+
+### [ ] T8 [S] [RAG] — Test E2E "Hecho" de la Etapa 1
+- **Objetivo**: cubrir spec §7.1 (AGENTS §10.4).
+- **Archivos**: `backend/tests/test_e2e_stage1.py` (solo test; si pasa en RED por estar ya implementado, se registra y se sigue a REVIEW).
+- **Criterios**: subir `.txt` vía API con `fake` → `completed` → nuevo `ChromaStore` mismo path → búsqueda con el texto de un chunk lo devuelve top-1. Sin red, `pytest -m "not slow"`.
+
+## Frontend
+
+### [ ] T9 [S] — Esqueleto React + Vite + Vitest
+- **Archivos**: `frontend/{package.json,vite.config.ts,tsconfig.json,index.html}`, `frontend/src/{main.tsx,App.tsx,App.test.tsx,setupTests.ts}`.
+- **Criterios**: `npm test` (vitest + jsdom + Testing Library) pasa un smoke test: `App` renderiza el título "RAG Visual". Proxy de Vite `/api` → `http://localhost:8000`.
+
+### [ ] T10 [M] — Cliente SSE y reducer de estado del pipeline
+- **Objetivo**: consumir el stream del `POST` y convertir eventos en estado de UI.
+- **Archivos**: `frontend/src/api/{contract.ts,ingestClient.ts}`, `frontend/src/state/pipelineReducer.ts` + tests.
+- **Interfaz**: `parseSSE(chunk: string, buffer: string) -> {events: IngestEvent[], rest: string}`; `streamIngest(file: File, params: IngestParams, onEvent: (e: IngestEvent) => void, signal?: AbortSignal) -> Promise<void>` (rechaza con `{status, detail}` si la respuesta no es 200); `pipelineReducer(state, event) -> PipelineState`, `initialPipelineState`.
+- **Criterios**:
+  1. `parseSSE` reconstruye eventos partidos entre lecturas y devuelve el resto incompleto.
+  2. `streamIngest` envía `multipart/form-data` con los campos del contrato y llama `onEvent` en orden (fetch mockeado con `ReadableStream`).
+  3. Respuesta `409/413/415/422` → promesa rechazada con `status` y `detail`.
+  4. Reducer: `currentStage` avanza según `stage`; guarda `document` (parsing), `chunks` (chunking), `vectorsByChunk` y `embedded` (embedding), `stored`/`collectionCount` (storing), `completed`/`skipped`, `error`.
+  5. Reducer puro: no muta el estado previo.
+
+### [ ] T11 [M] — Formulario de ingesta con presets
+- **Archivos**: `frontend/src/presets.ts`, `frontend/src/components/IngestForm.tsx` + test.
+- **Interfaz**: `<IngestForm onSubmit={(file, params) => void} disabled?: boolean />`; `PRESETS` (spec §6).
+- **Criterios**:
+  1. Visibles: archivo (`accept=".pdf,.txt,.md"`), preset, `chunk_size`, `chunk_overlap`, `embedding_model` (`all-MiniLM-L6-v2`, `fake`), `collection_name` (default `default`).
+  2. Avanzados plegados por defecto: `separators`, `text_cleaning`.
+  3. Elegir preset rellena size/overlap; editarlos a mano no rompe el envío.
+  4. Envío bloqueado con mensaje si: sin archivo, `overlap >= size`, size fuera de `[100, 2000]`, archivo > 20 MB o extensión no admitida.
+  5. Envío válido llama `onSubmit` con params del contrato; inputs con `label` accesible.
+
+### [ ] T12 [M] — Lienzo animado del pipeline e inspector
+- **Archivos**: `frontend/src/components/{PipelineCanvas,ChunkInspector}.tsx` + tests.
+- **Interfaz**: `<PipelineCanvas state={PipelineState} />`, `<ChunkInspector chunk prevChunk vector? />`.
+- **Criterios**:
+  1. 4 nodos visibles (Documento, Chunks, Embeddings, Base Vectorial) con `aria-current="step"` en la etapa activa y marca de completado en las previas.
+  2. Documento muestra filename, tipo, tamaño, páginas/caracteres reales del estado.
+  3. Una tarjeta por chunk; clic abre `ChunkInspector` con su texto y el overlap con el previo resaltado (`<mark>`, longitud `prev.end - start`).
+  4. Embeddings muestra `embedded/total`, dimensión y `preview` del vector como `[0.023, -0.114, …]` con su norma.
+  5. Base Vectorial muestra `stored` y `collectionCount`; `skipped` muestra "Documento ya indexado"; `error` muestra `message` en `role="alert"`.
+  6. Animaciones (Framer Motion) respetan `prefers-reduced-motion`.
+
+### [ ] T13 [S] — Integración App + README (verificación manual)
+- **Archivos**: `frontend/src/App.tsx`, `README.md`. Sin RED (cableado + docs); VERIFY = suites completas.
+- **Criterios**: `App` conecta `IngestForm → streamIngest → pipelineReducer → PipelineCanvas`, deshabilita el form durante la ingesta y muestra errores HTTP. `README.md` documenta instalación, `.env`, arranque backend/frontend, tests y el checklist manual de spec §7.2.
