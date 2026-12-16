@@ -45,13 +45,14 @@
   7. `chunk_overlap >= chunk_size` o `chunk_size <= 0` → `ValueError`.
   8. Determinista: misma entrada → misma salida.
 
-### [ ] T3b [M] [RAG] — Solape real en prosa y ventana redundante (hallazgos rag-review T3)
+### [x] T3b [M] [RAG] — Solape real en prosa y ventana redundante (hallazgos rag-review T3)
+- **Limitaciones conocidas (aceptadas en review)**: solape 0 entre párrafos (`\n\n`) por diseño; si la pieza siguiente mide ~`chunk_size` (línea/oración larga) no cabe el retroceso y el solape es 0 (texto mixto: 42/69 pares con solape); con un chunk previo más corto que el overlap, el siguiente puede empezar antes del inicio del previo o cruzar un `\n\n` interno (raro, benigno). Revisar en Etapa 3 (comparador de chunking).
 - **Objetivo**: que `chunk_overlap` tenga efecto visible en prosa normal (hoy la cola solo conserva piezas completas ≤ overlap, así que con oraciones de 100–200 chars el solape suele ser 0) y eliminar el chunk residual redundante del corte duro.
 - **Archivos**: `backend/app/ingestion/chunking.py`, `backend/tests/test_chunking.py`.
 - **Interfaz**: sin cambios.
 - **Criterios**:
   1. Prosa sin saltos de línea con oraciones de 120–200 chars (~3 000 chars, size 500, overlap 75) → todo par consecutivo solapa `> 0` y `≤ 75`; el solape empieza en límite de palabra (`text[cur.start-1]` es blanco o `cur.start` coincide con un inicio de pieza).
-  2. Corte duro: no se emite una ventana final completamente contenida en la anterior (texto sin separadores de 501 chars, 500/75 → 2 chunks donde el 2.º aporta al menos 1 carácter nuevo, o 1 chunk + resto; nunca un chunk con `end ≤ prev.end`).
+  2. Corte duro: nunca un chunk con `end ≤ prev.end` (largos 501, 520, 575, 576 con 500/75). *RED: ya pasaba con la implementación de T3 — el hallazgo del rag-review no se reproduce; queda como test de regresión, sin cambio de código.*
   3. Todos los criterios de T3 siguen en verde.
 
 ### [ ] T4 [M] [RAG] — Embeddings (real + fake)

@@ -45,6 +45,15 @@ def recursive_chunk(text, chunk_size, chunk_overlap, separators=DEFAULT_SEPARATO
             # conserva la cola de piezas que cabe en el solape
             while cur and (cur[-1][1] - cur[0][0] > chunk_overlap or p[1] - cur[0][0] > chunk_size):
                 cur.pop(0)
+            pe = spans[-1][1]
+            while pe > spans[-1][0] and text[pe - 1].isspace():
+                pe -= 1
+            # sin cola de piezas (y sin corte de párrafo): retrocede a un inicio de palabra dentro del solape
+            if not cur and "\n\n" not in text[pe:spans[-1][1]]:
+                for s in range(max(pe - chunk_overlap, 1), min(pe, p[0] + 1)):
+                    if text[s - 1].isspace() and not text[s].isspace() and p[1] - s <= chunk_size:
+                        cur.append((s, p[0]))
+                        break
         cur.append(p)
     if cur:
         spans.append((cur[0][0], cur[-1][1]))

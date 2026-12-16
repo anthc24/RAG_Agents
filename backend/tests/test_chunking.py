@@ -118,3 +118,44 @@ def test_c8_deterministic():
 @pytest.mark.parametrize("text", ["", "   ", "\n\n \t\n"])
 def test_empty_or_blank_returns_empty(text):
     assert recursive_chunk(text, 500, 75) == []
+
+
+# --- T3b: solape real en prosa y ventana redundante ---
+
+def _prose(n_chars: int = 3000) -> str:
+    sents, total, i = [], 0, 0
+    while total < n_chars:
+        target = 120 + (i * 37) % 81  # 120-200
+        words, n = [], 0
+        while n < target - 8:
+            w = "p" + "abcdefg"[: (i + len(words)) % 7 + 1]
+            words.append(w)
+            n += len(w) + 1
+        s = " ".join(words) + ". "
+        sents.append(s)
+        total += len(s)
+        i += 1
+    return "".join(sents)
+
+
+@pytest.mark.parametrize("overlap", [50, 75, 100])
+def test_prose_overlap_real_y_en_limite_de_palabra(overlap):
+    text = _prose()
+    chunks = recursive_chunk(text, 500, overlap)
+    assert len(chunks) > 3
+    for prev, cur in zip(chunks, chunks[1:]):
+        ov = prev.end - cur.start
+        assert 0 < ov <= overlap, f"solape={ov} en chunk {cur.index}"
+        assert cur.start == 0 or text[cur.start - 1].isspace()
+
+
+@pytest.mark.parametrize("n", [501, 520, 575, 576])
+def test_corte_duro_sin_ventana_redundante(n):
+    text = "x" * n
+    chunks = recursive_chunk(text, 500, 75)
+    for prev, cur in zip(chunks, chunks[1:]):
+        assert cur.end > prev.end
+    covered = set()
+    for c in chunks:
+        covered.update(range(c.start, c.end))
+    assert covered == set(range(n))
