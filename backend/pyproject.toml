@@ -1,0 +1,24 @@
+[project]
+name = "rag-backend"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "python-multipart",
+    "pypdf",
+    "chromadb",
+    "sentence-transformers",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "httpx"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not slow'"
+markers = [
+    "unit: tests unitarios rápidos y offline",
+    "integration: tests de integración offline",
+    "slow: tests lentos (modelos reales, red)",
+]

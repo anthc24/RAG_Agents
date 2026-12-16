@@ -7,9 +7,9 @@
 
 ## Backend
 
-### [ ] T1 [S] — Esqueleto backend y configuración
+### [x] T1 [S] — Esqueleto backend y configuración
 - **Objetivo**: proyecto FastAPI arrancable con settings por entorno.
-- **Archivos**: `backend/pyproject.toml`, `backend/app/{__init__,config,main}.py`, `.env.example`, `.gitignore`, `backend/tests/{conftest,test_config}.py`.
+- **Archivos**: `backend/pyproject.toml`, `backend/app/{__init__,config,main}.py`, `.env.example`, `.gitignore`, `backend/tests/{__init__,test_config}.py` (`conftest.py` se crea cuando haga falta, T5/T6; el import de `app` depende de `tests/__init__.py` + modo `prepend` de pytest).
 - **Interfaz**: `app.config.Settings` (dataclass: `max_file_size_mb, max_chunks_per_doc, chroma_path, embedding_model, embedding_batch_size, cors_origins: list[str]`), `app.config.get_settings() -> Settings`, `app.main.create_app() -> FastAPI`.
 - **Contrato**: `GET /api/health` → `200 {"status":"ok"}`.
 - **Criterios**:
