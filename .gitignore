@@ -1,0 +1,44 @@
+# --- Secretos (se sube solo .env.example) ---
+.env
+.env.*
+!.env.example
+*.key
+secrets.json
+
+# --- Datos generados: base vectorial y documentos subidos ---
+data/
+chroma/
+*.sqlite3
+uploads/
+
+# --- Modelos descargados ---
+models/
+.cache/
+*.gguf
+*.bin
+*.safetensors
+
+# --- Python ---
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# --- Node / Frontend ---
+node_modules/
+dist/
+.vite/
+
+# --- Editor y sistema operativo ---
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# --- Logs y temporales ---
+*.log
+tmp/
