@@ -141,7 +141,7 @@
   4. Reducer: `currentStage` avanza según `stage`; guarda `document` (parsing), `chunks` (chunking), `vectorsByChunk` y `embedded` (embedding), `stored`/`collectionCount` (storing), `completed`/`skipped`, `error`.
   5. Reducer puro: no muta el estado previo.
 
-### [ ] T11 [M] — Formulario de ingesta con presets
+### [x] T11 [M] — Formulario de ingesta con presets
 - **Archivos**: `frontend/src/presets.ts`, `frontend/src/components/IngestForm.tsx` + test.
 - **Interfaz**: `<IngestForm onSubmit={(file, params) => void} disabled?: boolean />`; `PRESETS` (spec §6).
 - **Criterios**:
@@ -152,6 +152,7 @@
   5. Envío válido llama `onSubmit` con params del contrato; inputs con `label` accesible.
   6. Con `all-MiniLM-L6-v2` y `chunk_size > 900` se muestra un aviso no bloqueante: el modelo trunca a 256 tokens y el final del chunk no entraría en el embedding.
 - **Nota (de T10)**: `streamIngest` rechaza con `{status, detail}`; en 422 FastAPI `detail` puede ser una lista, no un string. Quien muestre el error (T13) debe tolerarlo.
+- **Pendiente (review T11, no bloqueante)**: `collection_name` solo se valida como no vacío; la regex del contrato y el `trim()` al enviar se delegan al 422 del backend. Mejora opcional futura.
 
 ### [ ] T12 [M] — Lienzo animado del pipeline e inspector
 - **Archivos**: `frontend/src/components/{PipelineCanvas,ChunkInspector}.tsx` + tests.
