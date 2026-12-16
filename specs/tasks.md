@@ -125,9 +125,10 @@
 
 ## Frontend
 
-### [ ] T9 [S] — Esqueleto React + Vite + Vitest
+### [x] T9 [S] — Esqueleto React + Vite + Vitest
 - **Archivos**: `frontend/{package.json,vite.config.ts,tsconfig.json,index.html}`, `frontend/src/{main.tsx,App.tsx,App.test.tsx,setupTests.ts}`.
-- **Criterios**: `npm test` (vitest + jsdom + Testing Library) pasa un smoke test: `App` renderiza el título "RAG Visual". Proxy de Vite `/api` → `http://localhost:8000`.
+- **Criterios**: `npm test` (vitest + jsdom + Testing Library) pasa un smoke test: `App` renderiza el título "RAG Visual". Proxy de Vite `/api` → `http://localhost:8000`. `frontend/.gitignore` excluye `node_modules/` y `dist/`.
+- **Nota SDD**: sin RED previo (configuración: sin vitest instalado un test solo fallaría por setup). Orden: GREEN del esqueleto → el `tester` escribe el smoke test y verifica.
 
 ### [ ] T10 [M] — Cliente SSE y reducer de estado del pipeline
 - **Objetivo**: consumir el stream del `POST` y convertir eventos en estado de UI.
