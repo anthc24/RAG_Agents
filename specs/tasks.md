@@ -55,7 +55,7 @@
   2. Corte duro: nunca un chunk con `end ≤ prev.end` (largos 501, 520, 575, 576 con 500/75). *RED: ya pasaba con la implementación de T3 — el hallazgo del rag-review no se reproduce; queda como test de regresión, sin cambio de código.*
   3. Todos los criterios de T3 siguen en verde.
 
-### [ ] T4 [M] [RAG] — Embeddings (real + fake)
+### [x] T4 [M] [RAG] — Embeddings (real + fake)
 - **Objetivo**: interfaz intercambiable de embedders; fake determinista para tests/demo offline.
 - **Archivos**: `backend/app/embeddings.py`, `backend/tests/test_embeddings.py`.
 - **Interfaz**: `Protocol Embedder` (`name: str`, `dimensions: int`, `embed(texts: list[str]) -> list[list[float]]`); `FakeEmbedder(dimensions=384)` (`name="fake"`); `SentenceTransformerEmbedder(model_name="all-MiniLM-L6-v2")` (import perezoso, `normalize_embeddings=True`); `get_embedder(name: str) -> Embedder` (cacheado); `UnknownEmbeddingModel`.
@@ -95,6 +95,7 @@
   7. Más chunks que `max_chunks_per_doc` → `error` `code="too_many_chunks"`; `message` incluye el nº de chunks obtenidos, el límite y sugiere subir `chunk_size`; nada guardado.
   8. Excepción inesperada del embedder → `error` `code="internal_error"` sin traza en `message`.
   9. `doc_id == "doc-" + sha256(data)[:16]`.
+  10. Si un vector devuelto no mide `embedder.dimensions` → `error` `code="internal_error"`; nada guardado (guardarraíl rag-review T4).
 
 ### [ ] T7 [M] — Endpoints HTTP + SSE
 - **Objetivo**: exponer el pipeline vía `POST /api/ingest` (SSE) y `GET /api/collections`.
@@ -152,6 +153,7 @@
   4. Embeddings muestra `embedded/total`, dimensión y `preview` del vector como `[0.023, -0.114, …]` con su norma.
   5. Base Vectorial muestra `stored` y `collectionCount`; `skipped` muestra "Documento ya indexado"; `error` muestra `message` en `role="alert"`.
   6. Animaciones (Framer Motion) respetan `prefers-reduced-motion`.
+  7. Si `embedding_model == "fake"`, aviso fijo visible: "Embeddings simulados (hash, no semánticos): solo coincide el texto idéntico" (rag-review T4).
 
 ### [ ] T13 [S] — Integración App + README (verificación manual)
 - **Archivos**: `frontend/src/App.tsx`, `README.md`. Sin RED (cableado + docs); VERIFY = suites completas.
