@@ -154,7 +154,7 @@
 - **Nota (de T10)**: `streamIngest` rechaza con `{status, detail}`; en 422 FastAPI `detail` puede ser una lista, no un string. Quien muestre el error (T13) debe tolerarlo.
 - **Pendiente (review T11, no bloqueante)**: `collection_name` solo se valida como no vacío; la regex del contrato y el `trim()` al enviar se delegan al 422 del backend. Mejora opcional futura.
 
-### [ ] T12 [M] — Lienzo animado del pipeline e inspector
+### [x] T12 [M] — Lienzo animado del pipeline e inspector
 - **Archivos**: `frontend/src/components/{PipelineCanvas,ChunkInspector}.tsx` + tests.
 - **Interfaz**: `<PipelineCanvas state={PipelineState} />`, `<ChunkInspector chunk prevChunk vector? />`.
 - **Criterios**:
@@ -166,6 +166,7 @@
   6. Animaciones (Framer Motion) respetan `prefers-reduced-motion`.
   7. Si `embedding_model == "fake"`, aviso fijo visible: "Embeddings simulados (hash, no semánticos): solo coincide el texto idéntico" (rag-review T4).
   8. Tras `chunking` y hasta el primer `embedding`, el nodo Embeddings muestra un estado de espera accesible ("Cargando modelo de embeddings…", `aria-busy="true"`): en frío el modelo real tarda ~11 s sin emitir eventos (medido en VERIFY T7).
+- **Pendiente (review T12, no bloqueante)**: con 2000 chunks cada evento `embedding` re-renderiza todas las tarjetas (sin memo/virtualización); medir en la comprobación manual de T13 y memoizar la tarjeta si va lento. Un `error` durante `storing` se marca en el nodo Embeddings (el evento no trae la etapa).
 
 ### [ ] T13 [S] — Integración App + README (verificación manual)
 - **Archivos**: `frontend/src/App.tsx`, `README.md`. Sin RED (cableado + docs); VERIFY = suites completas.
