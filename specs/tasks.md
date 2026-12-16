@@ -19,7 +19,7 @@
   4. `.env.example` lista las 6 variables; `.gitignore` incluye `.env` y `data/`.
   5. `pyproject.toml` declara markers `unit`, `integration`, `slow`.
 
-### [ ] T2 [M] — Extracción de texto y limpieza
+### [x] T2 [M] — Extracción de texto y limpieza
 - **Objetivo**: convertir bytes de `.pdf/.txt/.md` en texto limpio con offsets de página.
 - **Archivos**: `backend/app/ingestion/{__init__,loaders}.py`, `backend/tests/test_loaders.py`.
 - **Interfaz**: `load_document(filename: str, data: bytes, clean: bool = True) -> LoadedDocument` (dataclass `text, file_type: "pdf"|"txt"|"md", pages: int|None, page_offsets: list[int]|None`); `clean_text(text: str) -> str`; excepciones `UnsupportedFileType`, `NoExtractableText`.
@@ -81,7 +81,7 @@
   3. `embedding.vectors[*].preview` tiene 8 valores y `vector_dimensions == 384`; `embedded` acumulado llega a `total_chunks`.
   4. Tras `completed`, `store.count(collection) == total_chunks` e IDs `"{doc_id}:{i}"`; en PDF, metadato `page` correcto por chunk (vía `page_offsets`).
   5. Reingestar el mismo archivo → solo `completed` con `skipped: true, reason: "duplicate"`; el `count` no cambia.
-  6. PDF sin texto → único evento `error` `code="no_extractable_text"`; nada guardado.
+  6. PDF sin texto o corrupto → único evento `error` `code="no_extractable_text"` con mensaje fijo controlado (no reenviar el texto de la excepción de `pypdf`); nada guardado.
   7. Más chunks que `max_chunks_per_doc` → `error` `code="too_many_chunks"`; nada guardado.
   8. Excepción inesperada del embedder → `error` `code="internal_error"` sin traza en `message`.
   9. `doc_id == "doc-" + sha256(data)[:16]`.
