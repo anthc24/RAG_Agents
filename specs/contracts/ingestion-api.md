@@ -63,9 +63,9 @@ data: <JSON del sobre en una línea>
 **`chunking`** (≙ `chunks_created`)
 ```json
 {"total_chunks": 12, "chunk_size": 500, "chunk_overlap": 75,
- "chunks": [{"index": 0, "text": "...", "start": 0, "end": 498, "page": 1}]}
+ "chunks": [{"index": 0, "text": "...", "start": 0, "end": 498, "page": 1, "page_end": 2}]}
 ```
-`start`/`end`: offsets en el texto limpio (`end` exclusivo). Overlap con el anterior = `max(0, prev.end - cur.start)`. `page` es `null` si no es PDF.
+`start`/`end`: offsets en el texto **tal como se procesó** (limpio si `text_cleaning=true`; `end` exclusivo) — la UI debe mostrar/resaltar sobre esos mismos chunks, no sobre el archivo original. Overlap con el anterior = `max(0, prev.end - cur.start)`. `page` = página del inicio del chunk, `page_end` = página de su último carácter (iguales si no cruza páginas); ambos `null` si no es PDF.
 
 **`embedding`** (≙ `embedding_batch_progress`, uno por lote)
 ```json
@@ -85,7 +85,7 @@ data: <JSON del sobre en una línea>
 {"doc_id": "doc-…", "total_chunks": 12, "vector_dimensions": 384,
  "collection": "default", "collection_count": 40, "skipped": false, "reason": null}
 ```
-Duplicado (mismo `doc_id` ya en la colección): el stream emite **solo** `completed` con `skipped: true`, `reason: "duplicate"`, `total_chunks` = chunks ya guardados.
+Duplicado (mismo `doc_id` ya en la colección, aunque el nombre de archivo difiera): el stream emite **solo** `completed` con `skipped: true`, `reason: "duplicate"`, `total_chunks` = chunks ya guardados, `vector_dimensions` = la de la colección guardada, y además `existing_filename` = nombre con el que se indexó (en el resto de casos `existing_filename` no aparece). El duplicado se decide por contenido: re-subir con otro `chunk_size` también se omite.
 
 **`error`**
 ```json
@@ -98,5 +98,6 @@ Duplicado (mismo `doc_id` ya en la colección): el stream emite **solo** `comple
 ## 3. Persistencia en Chroma
 - Cliente `PersistentClient(path=CHROMA_PATH)`. Colección con `metadata = {"embedding_model", "dimensions", "hnsw:space": "cosine"}`.
 - ID de cada vector: `"{doc_id}:{chunk_index}"`.
-- Metadatos por chunk: `doc_id, filename, chunk_index, start, end, page` (`page` omitido si `null`; Chroma no admite `None`).
+- Metadatos por chunk: `doc_id, filename, chunk_index, start, end, page, page_end` (`page`/`page_end` omitidos si `null`; Chroma no admite `None`).
+- Si el guardado falla tras escribir parte de los vectores, se borran los de ese `doc_id` antes de emitir `error` (un reintento no debe verse como duplicado truncado).
 - `score` de búsqueda = `1 - distance` (similitud coseno).

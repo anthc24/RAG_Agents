@@ -71,6 +71,10 @@ class ChromaStore:
     def has_document(self, name, doc_id) -> int:
         return len(self._col(name).get(where={"doc_id": doc_id})["ids"])
 
+    def document_filename(self, name, doc_id) -> str | None:
+        r = self._col(name).get(where={"doc_id": doc_id}, limit=1, include=["metadatas"])
+        return r["metadatas"][0].get("filename") if r["metadatas"] else None
+
     def delete_document(self, name, doc_id) -> int:
         col = self._col(name)
         ids = col.get(where={"doc_id": doc_id})["ids"]

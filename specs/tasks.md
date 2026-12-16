@@ -85,7 +85,7 @@
   8. *(rag-review T5)* `upsert` trocea en lotes de `client.get_max_batch_size()`: con `tope + 1` vectores (tope real 5461 en chromadb 1.5.9; no se puede parchear porque lo valida el binding Rust) se guardan todos.
   9. *(rag-review T5)* `search` con `top_k` mayor que el nº de vectores devuelve todos sin error; colección vacía → `[]`.
 
-### [ ] T6 [M] [RAG] — Pipeline de ingesta (generador de eventos)
+### [x] T6 [M] [RAG] — Pipeline de ingesta (generador de eventos)
 - **Objetivo**: orquestar load → chunk → embed (por lotes) → store emitiendo los eventos del contrato §2.
 - **Archivos**: `backend/app/pipeline.py`, `backend/tests/test_pipeline.py`.
 - **Interfaz**: `ingest(filename: str, data: bytes, params: IngestParams, embedder: Embedder, store: ChromaStore, settings: Settings) -> Iterator[dict]`; dataclass `IngestParams(chunk_size=500, chunk_overlap=75, collection_name="default", separators=DEFAULT_SEPARATORS, text_cleaning=True)`; `compute_doc_id(data: bytes) -> str`.
@@ -101,6 +101,9 @@
   8. Excepción inesperada del embedder → `error` `code="internal_error"` sin traza en `message`.
   9. `doc_id == "doc-" + sha256(data)[:16]`.
   10. Si un vector devuelto no mide `embedder.dimensions` → `error` `code="internal_error"`; nada guardado (guardarraíl rag-review T4).
+  11. *(rag-review T6)* Cada chunk (evento y metadatos Chroma) lleva `page_end` = `bisect_right(page_offsets, end - 1)`; en un PDF de 2 páginas existe al menos un chunk con `page=1, page_end=2`; `.txt` → `page_end` null en el evento y ausente en Chroma.
+  12. *(rag-review T6)* Duplicado subido con **otro nombre**: `completed.skipped` incluye `existing_filename` = nombre original y `vector_dimensions` = dimensión guardada en la colección (no la del embedder actual).
+  13. *(rag-review T6)* Si `upsert` falla tras escribir parte de los vectores (store stub que escribe el primer lote y luego lanza) → `error` `internal_error` y `store.has_document(...) == 0`.
 
 ### [ ] T7 [M] — Endpoints HTTP + SSE
 - **Objetivo**: exponer el pipeline vía `POST /api/ingest` (SSE) y `GET /api/collections`.
@@ -108,7 +111,7 @@
 - **Interfaz**: dependencias `get_settings`, `get_store() -> ChromaStore`, `get_embedder` sobreescribibles en tests.
 - **Contrato**: `contracts/ingestion-api.md` §1–2.
 - **Criterios**:
-  1. `POST /api/ingest` (`.txt`, `embedding_model=fake`) → `200`, `content-type: text/event-stream`, eventos `event: <stage>\ndata: <json>\n\n` en el orden del contrato.
+  1. `POST /api/ingest` (`.txt`, `embedding_model=fake`) → `200`, `content-type: text/event-stream`, eventos `event: <stage>\ndata: <json>\n\n` en el orden del contrato; JSON en una sola línea con `ensure_ascii=False` (el evento `chunking` llega a ~1,1 MB con 2000 chunks; texto con acentos llega legible).
   2. `.docx` → `415`; archivo > `MAX_FILE_SIZE_MB` → `413` (en test con límite bajo vía settings).
   3. `chunk_overlap >= chunk_size`, `chunk_size` fuera de `[100, 2000]`, `collection_name` inválido, `separators` no-JSON o `embedding_model` desconocido → `422`.
   4. Colección existente con otro modelo → `409` antes de abrir el stream.
