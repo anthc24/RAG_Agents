@@ -9,7 +9,13 @@ const WRITE_SCOPES = {
   orchestrator: [/^specs\//],
   'implementer-backend': [/^backend\//, /^\.env\.example$/],
   'implementer-frontend': [/^frontend\//],
-  tester: [/^backend\/tests\//, /^frontend\/.*\.(test|spec)\.[jt]sx?$/],
+  tester: [
+    /^backend\/tests\//,
+    /^frontend\/.*\.(test|spec)\.[jt]sx?$/,
+    /^frontend\/e2e\//,
+    /^frontend\/playwright\.config\.[jt]s$/,
+    /^tmp\/e2e-screenshots\//,
+  ],
   explorer: [],
   reviewer: [],
   'rag-pipeline-reviewer': [],
@@ -18,7 +24,7 @@ const WRITE_SCOPES = {
 // TDD: los tests son solo del tester; los implementadores no pueden tocarlos.
 const WRITE_DENY = {
   'implementer-backend': [/^backend\/tests\//],
-  'implementer-frontend': [/\.(test|spec)\.[jt]sx?$/],
+  'implementer-frontend': [/\.(test|spec)\.[jt]sx?$/, /^frontend\/e2e\//, /^frontend\/playwright\.config\.[jt]s$/],
 };
 
 // Bash permitido por agente; los implementadores y el tester ejecutan libremente.

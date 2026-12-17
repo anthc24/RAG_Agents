@@ -24,11 +24,16 @@ assert.ok(w('implementer-backend', path.join(P, 'backend/tests/conftest.py')), '
 assert.strictEqual(w('implementer-frontend', path.join(P, 'frontend/src/App.tsx')), null);
 assert.ok(w('implementer-frontend', path.join(P, 'backend/x.py')));
 assert.ok(w('implementer-frontend', path.join(P, 'frontend/src/App.test.tsx')), 'TDD: implementer no toca tests');
+assert.ok(w('implementer-frontend', path.join(P, 'frontend/e2e/ingest.spec.ts')), 'TDD: implementer no toca e2e');
+assert.ok(w('implementer-frontend', path.join(P, 'frontend/playwright.config.ts')), 'TDD: implementer no toca playwright.config');
 assert.ok(w('rag-pipeline-reviewer', path.join(P, 'backend/app/x.py')), 'rag reviewer solo lectura');
 assert.strictEqual(b('rag-pipeline-reviewer', 'git diff HEAD'), null);
 assert.ok(b('rag-pipeline-reviewer', 'pip install ragas'));
 assert.strictEqual(w('tester', path.join(P, 'backend/tests/test_ingest.py')), null);
 assert.strictEqual(w('tester', path.join(P, 'frontend/src/App.test.tsx')), null);
+assert.strictEqual(w('tester', path.join(P, 'frontend/e2e/ingest.spec.ts')), null, 'tester puede escribir e2e');
+assert.strictEqual(w('tester', path.join(P, 'frontend/playwright.config.ts')), null, 'tester puede configurar playwright');
+assert.strictEqual(w('tester', path.join(P, 'tmp/e2e-screenshots/etapa1.png')), null, 'tester puede guardar capturas e2e');
 assert.ok(w('tester', path.join(P, 'backend/app/main.py')));
 assert.ok(w('reviewer', path.join(P, 'specs/tasks.md')));
 assert.ok(w('explorer', path.join(P, 'README.md')));
