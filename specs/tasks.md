@@ -236,6 +236,7 @@
 | P17 | T20 | Proveedor sin tokens → `done` con `answer=""` y `abstained=false` (contrato no lo define); sin test de "hay chunks pero todos bajo el umbral" ni aserción de `discarded`/`embedding_model` en el payload `retrieval` | Umbral + `discarded` **cubierto en T22** · respuesta vacía: decisión de producto pendiente |
 | P18 | T21 | Detail del 422 de modelo sin `status` (contrato §1; viene de `get_provider`, T19); `COLLECTION_RE` nueva pero ingesta mantiene el literal duplicado; `max_length` de `question` se aplica antes del `strip` (más estricto que el contrato) | Mejora menor |
 | P19 | usuario | El backend no lee `.env`: `config.py` usa solo `os.environ` y el README arranca uvicorn sin `--env-file` | **T26** (criterio 4, aprobado por el usuario) |
+| P20 | T23 | `streamQuery` no detecta un stream que termina sin `done` ni `error` (el turno quedaría en `streaming` y el formulario bloqueado) | **T26** (App: al resolver `streamQuery` sin evento final, despachar `error`) o mejora menor |
 | P7 | T5 | ~~Carrera entre `ensure_collection` concurrentes~~ | **Hecho en T15** |
 | P12 | cierre | Con muchas tarjetas el inspector se abre al final de la página, lejos de la tarjeta | Mejora menor de UI (Etapa 3, inspector) |
 | P13 | T15 | Locks por proceso (un solo worker de uvicorn, documentado en README); lock por documento retenido durante el stream; dict de locks sin purga | Revisar si se despliega con varios workers |
@@ -341,7 +342,7 @@
 
 ## Frontend
 
-### [ ] T23 [M]: Cliente de consulta y reducer
+### [x] T23 [M]: Cliente de consulta y reducer
 - **Archivos**: `frontend/src/api/{contract.ts,ingestClient.ts,queryClient.ts}`, `frontend/src/state/queryReducer.ts` y sus tests.
 - **Interfaz**:
   - `parseSSE<T>` pasa a ser genérico, sin romper sus usos actuales.
