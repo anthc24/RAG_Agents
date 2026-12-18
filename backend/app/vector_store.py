@@ -88,17 +88,20 @@ class ChromaStore:
             col.delete(ids=ids)
         return len(ids)
 
+    def _info(self, name: str) -> dict:
+        col = self._col(name)
+        md = col.metadata or {}
+        return {
+            "name": name,
+            "embedding_model": md.get("embedding_model"),
+            "dimensions": md.get("dimensions"),
+            "count": col.count(),
+        }
+
     def list_collections(self) -> list[dict]:
-        out = []
-        for c in self._client.list_collections():
-            col = self._col(c.name)
-            md = col.metadata or {}
-            out.append(
-                {
-                    "name": c.name,
-                    "embedding_model": md.get("embedding_model"),
-                    "dimensions": md.get("dimensions"),
-                    "count": col.count(),
-                }
-            )
-        return out
+        return [self._info(c.name) for c in self._client.list_collections()]
+
+    def collection_info(self, name: str) -> dict | None:
+        if name not in {c.name for c in self._client.list_collections()}:
+            return None
+        return self._info(name)
