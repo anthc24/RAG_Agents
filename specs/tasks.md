@@ -355,7 +355,7 @@
   3. Reducer: la acción `start` crea el turno (`retrieving`); `retrieval` guarda los `hits` (`streaming`); `token` concatena; `done` fija `answer`, `citations` y `abstained`; `error` guarda el error. Solo cambia el último turno.
   4. El reducer es puro, y los 77 tests existentes siguen en verde.
 
-### [ ] T24 [M]: Selector de modelo y formulario de consulta
+### [x] T24 [M]: Selector de modelo y formulario de consulta
 - **Archivos**: `frontend/src/components/{ModelSelector,QueryForm}.tsx` y sus tests.
 - **Interfaz**:
   - `<ModelSelector models value onChange />`.
