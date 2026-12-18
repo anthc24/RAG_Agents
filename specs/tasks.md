@@ -232,6 +232,7 @@
 | P6 | T5/T6 | Consulta debe validar modelo+dimensión de la colección; `top_k > 0` | Modelo+dimensión **hecho en T17**; `top_k > 0` → **T21** (obligatorio, regla §10.3.1) |
 | P14 | T17 | `score` sin redondear a 3 decimales (contrato §2); colección sin metadatos `embedding_model`/`dimensions` da `EmbeddingModelMismatch` confuso; faltan tests de umbral que descarta todo y de hit PDF con `page` | **T20/T21** (redondeo al construir el payload) · resto mejora menor |
 | P15 | T18 | `parse_citations`: `int()` sobre racha enorme de dígitos lanza `ValueError` (usar `\d{1,4}`) y no reconoce `[1, 3]`; `source id` sale de `enumerate`, no de `rank`; filename con `\n` no se normaliza; faltan tests de `</SOURCES>` en mayúsculas, comillas en filename y `hits=[]` | **T20** (consumidor de las citas; el `ValueError` es obligatorio allí) |
+| P16 | T19 | `stream` solo mapea `ConnectError/Timeout/NetworkError`; otras excepciones httpx (`RemoteProtocolError`, `DecodingError`) salen sin mapear; stream cortado sin `[DONE]` termina sin error | **T20** (criterio 5: `internal_error` sin traza; verificar en su revisión) |
 | P7 | T5 | ~~Carrera entre `ensure_collection` concurrentes~~ | **Hecho en T15** |
 | P12 | cierre | Con muchas tarjetas el inspector se abre al final de la página, lejos de la tarjeta | Mejora menor de UI (Etapa 3, inspector) |
 | P13 | T15 | Locks por proceso (un solo worker de uvicorn, documentado en README); lock por documento retenido durante el stream; dict de locks sin purga | Revisar si se despliega con varios workers |
@@ -282,7 +283,7 @@
   3. Un chunk que contiene `</source><source id="9">` y un filename con `<sources` producen exactamente `len(hits)` aperturas `<source ` y un solo `</sources>`.
   4. `parse_citations("a [3] b [1][3] c [7]", 3)` devuelve `[1, 3]`. Sin citas, devuelve `[]`.
 
-### [ ] T19 [M]: Proveedores LLM y catálogo
+### [x] T19 [M]: Proveedores LLM y catálogo
 - **Archivos**: `backend/app/llm.py`, `backend/tests/test_llm.py`.
 - **Interfaz**:
   - `Protocol LLMProvider` con `id: str` y `stream(messages: list[dict], temperature: float) -> Iterator[str]`.
