@@ -231,6 +231,7 @@
 | P5 | T10 | `parseSSE`: frame malformado → `SyntaxError`, no `{status, detail}`; reducer ignora `existing_filename` | Etapa 3 / si se muestra el duplicado |
 | P6 | T5/T6 | Consulta debe validar modelo+dimensión de la colección; `top_k > 0` | Modelo+dimensión **hecho en T17**; `top_k > 0` → **T21** (obligatorio, regla §10.3.1) |
 | P14 | T17 | `score` sin redondear a 3 decimales (contrato §2); colección sin metadatos `embedding_model`/`dimensions` da `EmbeddingModelMismatch` confuso; faltan tests de umbral que descarta todo y de hit PDF con `page` | **T20/T21** (redondeo al construir el payload) · resto mejora menor |
+| P15 | T18 | `parse_citations`: `int()` sobre racha enorme de dígitos lanza `ValueError` (usar `\d{1,4}`) y no reconoce `[1, 3]`; `source id` sale de `enumerate`, no de `rank`; filename con `\n` no se normaliza; faltan tests de `</SOURCES>` en mayúsculas, comillas en filename y `hits=[]` | **T20** (consumidor de las citas; el `ValueError` es obligatorio allí) |
 | P7 | T5 | ~~Carrera entre `ensure_collection` concurrentes~~ | **Hecho en T15** |
 | P12 | cierre | Con muchas tarjetas el inspector se abre al final de la página, lejos de la tarjeta | Mejora menor de UI (Etapa 3, inspector) |
 | P13 | T15 | Locks por proceso (un solo worker de uvicorn, documentado en README); lock por documento retenido durante el stream; dict de locks sin purga | Revisar si se despliega con varios workers |
@@ -272,7 +273,7 @@
   5. Una colección vacía da `hits == []` sin error. `top_k` mayor que `count` no falla.
   6. Cada hit lleva `filename, doc_id, chunk_index, start, end, page, page_end` tomados de los metadatos. `page` y `page_end` valen `None` si no existen.
 
-### [ ] T18 [M] [RAG]: Prompt delimitado y citas
+### [x] T18 [M] [RAG]: Prompt delimitado y citas
 - **Archivos**: `backend/app/retrieval.py`, `backend/tests/test_prompt.py`.
 - **Interfaz**: `ABSTENTION_MESSAGE`, `build_messages(question: str, hits: list[dict]) -> list[dict]` (formato `role/content` de OpenAI) y `parse_citations(answer: str, n_hits: int) -> list[int]`.
 - **Criterios**:
