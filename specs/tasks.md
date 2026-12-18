@@ -233,8 +233,9 @@
 | P14 | T17 | `score` sin redondear a 3 decimales (contrato §2); colección sin metadatos `embedding_model`/`dimensions` da `EmbeddingModelMismatch` confuso; faltan tests de umbral que descarta todo y de hit PDF con `page` | Redondeo **hecho en T20** · resto mejora menor |
 | P15 | T18 | `parse_citations`: `int()` sobre racha enorme de dígitos lanza `ValueError` (usar `\d{1,4}`) y no reconoce `[1, 3]`; `source id` sale de `enumerate`, no de `rank`; filename con `\n` no se normaliza; faltan tests de `</SOURCES>` en mayúsculas, comillas en filename y `hits=[]` | `ValueError` **hecho en T20** (`\d{1,4}`) · resto mejora menor |
 | P16 | T19 | `stream` solo mapea `ConnectError/Timeout/NetworkError`; otras excepciones httpx (`RemoteProtocolError`, `DecodingError`) salen sin mapear; stream cortado sin `[DONE]` termina sin error | Excepciones **hecho en T20** (`internal_error` sin traza) · stream sin `[DONE]` aceptado |
-| P17 | T20 | Proveedor sin tokens → `done` con `answer=""` y `abstained=false` (contrato no lo define); sin test de "hay chunks pero todos bajo el umbral" ni aserción de `discarded`/`embedding_model` en el payload `retrieval` | T22 (E2E) o mejora menor |
+| P17 | T20 | Proveedor sin tokens → `done` con `answer=""` y `abstained=false` (contrato no lo define); sin test de "hay chunks pero todos bajo el umbral" ni aserción de `discarded`/`embedding_model` en el payload `retrieval` | Umbral + `discarded` **cubierto en T22** · respuesta vacía: decisión de producto pendiente |
 | P18 | T21 | Detail del 422 de modelo sin `status` (contrato §1; viene de `get_provider`, T19); `COLLECTION_RE` nueva pero ingesta mantiene el literal duplicado; `max_length` de `question` se aplica antes del `strip` (más estricto que el contrato) | Mejora menor |
+| P19 | usuario | El backend no lee `.env`: `config.py` usa solo `os.environ` y el README arranca uvicorn sin `--env-file` | **T26** (criterio 4, aprobado por el usuario) |
 | P7 | T5 | ~~Carrera entre `ensure_collection` concurrentes~~ | **Hecho en T15** |
 | P12 | cierre | Con muchas tarjetas el inspector se abre al final de la página, lejos de la tarjeta | Mejora menor de UI (Etapa 3, inspector) |
 | P13 | T15 | Locks por proceso (un solo worker de uvicorn, documentado en README); lock por documento retenido durante el stream; dict de locks sin purga | Revisar si se despliega con varios workers |
@@ -333,9 +334,10 @@
   6. La respuesta no contiene `GEMINI_API_KEY` en ningún caso, incluidos los errores.
 - **Nota T20**: `answer()` es un generador perezoso: `CollectionNotFound` y `EmbeddingModelMismatch` solo saltan al iterar. Por eso el criterio 4 exige validar colección y embedder **antes** de crear el `StreamingResponse`; si no, sale un 200 truncado.
 
-### [ ] T22 [S] [RAG]: Test E2E "Hecho" de la Etapa 2
+### [x] T22 [S] [RAG]: Test E2E "Hecho" de la Etapa 2
 - **Archivos**: `backend/tests/test_e2e_stage2.py` (solo test).
 - **Criterios**: spec §7.1.
+- **Nota SDD**: sin RED (solo test sobre funcionalidad existente; pasa a la primera). Incluye además el caso P17 "chunks bajo el umbral → abstención sin tokens".
 
 ## Frontend
 
@@ -375,11 +377,12 @@
   5. El `error` se muestra con `role="alert"`, y se conserva el texto parcial que ya había llegado.
 
 ### [ ] T26 [S]: Integración en App + README
-- **Archivos**: `frontend/src/App.tsx`, `README.md`. Sin RED: VERIFY ejecuta las suites completas.
+- **Archivos**: `frontend/src/App.tsx`, `README.md`, `backend/pyproject.toml` (P19). Sin RED: VERIFY ejecuta las suites completas.
 - **Criterios**:
   1. Las secciones "3. Modelo" y "4. Consulta" aparecen bajo el pipeline. Las colecciones se recargan al llegar `completed`, y los modelos se cargan al montar la app y con un botón "Actualizar".
   2. El flujo es `QueryForm → streamQuery → queryReducer → ChatPanel`, y el formulario se deshabilita mientras se genera la respuesta.
   3. El README documenta cómo obtener la key gratuita en Google AI Studio y ponerla en `.env` como `GEMINI_API_KEY`, el aviso de privacidad de la capa gratuita y el checklist manual de spec §7.2.
+  4. (P19) El `.env` se carga de verdad: el comando de arranque del README usa `uvicorn ... --env-file .env` y `python-dotenv` pasa a dependencia de runtime en `backend/pyproject.toml`. El checklist manual incluye comprobar que `GET /api/models` muestra `gemini:*` en `ready` con la key en `.env`, y que `git status` no lista `.env`.
 
 ### [ ] T27 [S]: E2E Playwright de la Etapa 2
 - **Archivos**: `frontend/e2e/stage2.spec.ts` (tester).
