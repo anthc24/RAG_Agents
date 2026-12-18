@@ -67,6 +67,7 @@ pytest backend -m slow        # modelo real; descarga ~90 MB la primera vez
 cd frontend
 npm test
 npm run build
+npm run test:e2e   # E2E con Playwright (desde frontend/). Antes para tus servidores en :8000 y :5173.
 ```
 
 ## Checklist manual (criterio de "Hecho")
@@ -86,3 +87,4 @@ Con backend y frontend arrancados:
 - Solo chunking recursivo; duplicados solo `omitir`; solo animación `normal`.
 - No hay OCR: los PDF escaneados se rechazan.
 - Tope de 2000 chunks por documento.
+- El backend debe ejecutarse con **un único worker** de uvicorn (sin `--workers N`): los locks que protegen las ingestas concurrentes son por proceso.

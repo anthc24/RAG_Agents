@@ -1,5 +1,7 @@
 # Tareas — Etapa 1
 
+> **Estado: CERRADA (2026-12-18).** T1–T15 (+T3b, T11b, T12b) hechas. Backend 161 tests (+2 slow con modelo real), vitest 77, build OK, E2E Playwright 2/2 en paralelo; comprobación manual con PDF real + MiniLM (384 dims). Pendientes no bloqueantes en la tabla final.
+
 > Spec: [etapa-1-spec.md](etapa-1-spec.md) · Contrato: [contracts/ingestion-api.md](contracts/ingestion-api.md)
 > Ciclo por tarea: RED → GREEN → VERIFY → REVIEW → COMMIT. Una tarea a la vez, en orden.
 > Etiquetas: `[S]` pequeña (sin explorer ni review) · `[M]` normal · `[RAG]` añade `rag-pipeline-reviewer`.
@@ -216,7 +218,7 @@
   4. `npm run test:e2e` pasa con la configuración por defecto (workers en paralelo).
   5. (rag-review WARN) Dos ingestas simultáneas del **mismo archivo** en la misma colección: exactamente una escribe (`skipped: false`) y la otra devuelve `skipped: true`; `collection_count` final = nº de chunks (sin pérdida ni duplicados). Implementación: lock por `(colección, doc_id)` que cubra `has_document` → upsert → limpieza.
   6. (rag-review WARN) Si `ensure_collection` lanza `EmbeddingModelMismatch` dentro del stream, **no** se llama `delete_document` (el flag de escritura se activa después de `ensure_collection`, justo antes del upsert): nunca se borran vectores de otra ingesta.
-- **Límite documentado**: locks por proceso; la v1 asume un único worker de uvicorn. **Pendiente README** (ningún agente tiene `README.md` en su scope; lo edita el usuario): línea en "Limitaciones conocidas" + `npm run test:e2e` en "Tests".
+- **Límite documentado**: locks por proceso; la v1 asume un único worker de uvicorn. Documentado en README (editado por el usuario): "Limitaciones conocidas" + `npm run test:e2e` en "Tests".
 
 ## Pendientes no bloqueantes (consolidado tras T13)
 
@@ -230,7 +232,7 @@
 | P6 | T5/T6 | Consulta debe validar modelo+dimensión de la colección; `top_k > 0` | **Etapa 2** (obligatorio, regla §10.3.1) |
 | P7 | T5 | ~~Carrera entre `ensure_collection` concurrentes~~ | **Hecho en T15** |
 | P12 | cierre | Con muchas tarjetas el inspector se abre al final de la página, lejos de la tarjeta | Mejora menor de UI (Etapa 3, inspector) |
-| P13 | T15 | Locks por proceso (un solo worker de uvicorn; README pendiente); lock por documento retenido durante el stream; dict de locks sin purga | Revisar si se despliega con varios workers |
+| P13 | T15 | Locks por proceso (un solo worker de uvicorn, documentado en README); lock por documento retenido durante el stream; dict de locks sin purga | Revisar si se despliega con varios workers |
 | P8 | T3/T3b | Separadores de oración (`". "` corta "Sr."; sin `?`/`!`); solape 0 entre párrafos | Etapa 3 (comparador de chunking) |
 | P9 | T6 | Límite 2000 chunks ≈ 0,9 MB de texto con size 500 | Documentado en README; revisar si se piden docs largos |
 | P11 | T14 | Duplicado (`skipped`): los nodos quedan vacíos y Base Vectorial no muestra `collectionCount` (solo se pinta si `stored > 0`) | Mejora menor de UI |
