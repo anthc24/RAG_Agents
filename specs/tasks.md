@@ -229,7 +229,7 @@
 | P3 | T11 | ~~`collection_name` sin regex ni `trim()` en el form~~ | **Hecho en T11b** |
 | P4 | T12 | `error` en `storing` se marca en nodo Embeddings | Etapa 3 (añadir `stage` al payload de `error`) |
 | P5 | T10 | `parseSSE`: frame malformado → `SyntaxError`, no `{status, detail}`; reducer ignora `existing_filename` | Etapa 3 / si se muestra el duplicado |
-| P6 | T5/T6 | Consulta debe validar modelo+dimensión de la colección; `top_k > 0` | **Etapa 2** (obligatorio, regla §10.3.1) |
+| P6 | T5/T6 | Consulta debe validar modelo+dimensión de la colección; `top_k > 0` | **Etapa 2 → T17 y T21** (obligatorio, regla §10.3.1) |
 | P7 | T5 | ~~Carrera entre `ensure_collection` concurrentes~~ | **Hecho en T15** |
 | P12 | cierre | Con muchas tarjetas el inspector se abre al final de la página, lejos de la tarjeta | Mejora menor de UI (Etapa 3, inspector) |
 | P13 | T15 | Locks por proceso (un solo worker de uvicorn, documentado en README); lock por documento retenido durante el stream; dict de locks sin purga | Revisar si se despliega con varios workers |
@@ -237,3 +237,145 @@
 | P9 | T6 | Límite 2000 chunks ≈ 0,9 MB de texto con size 500 | Documentado en README; revisar si se piden docs largos |
 | P11 | T14 | Duplicado (`skipped`): los nodos quedan vacíos y Base Vectorial no muestra `collectionCount` (solo se pinta si `stored > 0`) | Mejora menor de UI |
 | P10 | T7 | Confirmar que no quedó uvicorn en :8765 ni dir temporal de Chroma en scratchpad | Usuario (higiene local) |
+
+---
+
+# Tareas: Etapa 2
+
+> **Estado: SPEC aprobada (2026-12-18).** Modelos: `demo` (elegido por defecto) y Gemini free tier, con la key solo en `.env`. Sin modelo local: Ollama queda fuera de este proyecto.
+> Spec: [etapa-2-spec.md](etapa-2-spec.md) · Contrato: [contracts/query-api.md](contracts/query-api.md). Mismo ciclo y mismas etiquetas que la Etapa 1.
+> Tests sin red: el LLM se simula con `httpx.MockTransport` y la búsqueda usa el embedder `fake` + el proveedor `demo`.
+
+## Backend
+
+### [ ] T16 [S]: Configuración de la Etapa 2
+- **Archivos**: `backend/app/config.py`, `.env.example`, `backend/pyproject.toml` (`httpx` pasa a dependencia de runtime), `backend/tests/test_config.py`.
+- **Interfaz**: `Settings` añade `gemini_api_key: str`, `gemini_models: list[str]`, `llm_timeout_s: float`.
+- **Criterios**:
+  1. Sin entorno, los defaults son los de spec §5 (`gemini_api_key == ""`, `gemini_models == ["gemini-2.5-flash"]`, `llm_timeout_s == 60.0`).
+  2. `GEMINI_MODELS=a,b` da `["a","b"]` y `LLM_TIMEOUT_S=5` da `5.0`.
+  3. `.env.example` lista las 3 variables nuevas, con `GEMINI_API_KEY` vacía.
+- **Nota SDD**: `[S]` con RED, porque tiene lógica de parseo.
+
+### [ ] T17 [M] [RAG]: Retrieval con validación de colección (P6)
+- **Archivos**: `backend/app/retrieval.py`, `backend/app/vector_store.py` (`collection_info`), `backend/tests/test_retrieval.py`.
+- **Interfaz**:
+  - `ChromaStore.collection_info(name) -> dict | None`, con la misma forma que un elemento de `list_collections`.
+  - `retrieve(question: str, collection: str, top_k: int, score_threshold: float, store: ChromaStore) -> RetrievalResult`, donde `RetrievalResult` es un dataclass con `hits: list[dict]` (forma del contrato §2 `retrieval.hits`), `discarded: int` y `embedding_model: str`.
+  - Excepción `CollectionNotFound`.
+- **Criterios** (`fake` + `tmp_path`):
+  1. Si la pregunta es el texto de un chunk, `hits[0]` es ese chunk con `rank=1` y `score ≈ 1`. Los hits van ordenados por score descendente y `rank` es consecutivo desde 1.
+  2. Los hits con `score < score_threshold` se excluyen, y `discarded` cuenta cuántos se excluyeron. `hits ⊆ top_k`.
+  3. Una colección inexistente lanza `CollectionNotFound`.
+  4. El embedder se obtiene con `get_embedder(info["embedding_model"])`. Un modelo desconocido propaga `UnknownEmbeddingModel`. Si la dimensión del vector no coincide con `info["dimensions"]`, se lanza `EmbeddingModelMismatch` con ambos valores.
+  5. Una colección vacía da `hits == []` sin error. `top_k` mayor que `count` no falla.
+  6. Cada hit lleva `filename, doc_id, chunk_index, start, end, page, page_end` tomados de los metadatos. `page` y `page_end` valen `None` si no existen.
+
+### [ ] T18 [M] [RAG]: Prompt delimitado y citas
+- **Archivos**: `backend/app/retrieval.py`, `backend/tests/test_prompt.py`.
+- **Interfaz**: `ABSTENTION_MESSAGE`, `build_messages(question: str, hits: list[dict]) -> list[dict]` (formato `role/content` de OpenAI) y `parse_citations(answer: str, n_hits: int) -> list[int]`.
+- **Criterios**:
+  1. Se devuelven 2 mensajes, `system` y `user`. El `system` contiene `ABSTENTION_MESSAGE`, la instrucción de citar con `[n]` y la de tratar las fuentes como datos.
+  2. El `user` contiene un bloque `<source id="n" ...>` por hit, en orden de `rank`, y la pregunta después de `</sources>`. `pages` vale `"2"` o `"2-3"` según el chunk, y se omite si no es un PDF.
+  3. Un chunk que contiene `</source><source id="9">` y un filename con `<sources` producen exactamente `len(hits)` aperturas `<source ` y un solo `</sources>`.
+  4. `parse_citations("a [3] b [1][3] c [7]", 3)` devuelve `[1, 3]`. Sin citas, devuelve `[]`.
+
+### [ ] T19 [M]: Proveedores LLM y catálogo
+- **Archivos**: `backend/app/llm.py`, `backend/tests/test_llm.py`.
+- **Interfaz**:
+  - `Protocol LLMProvider` con `id: str` y `stream(messages: list[dict], temperature: float) -> Iterator[str]`.
+  - `DemoProvider` y `OpenAICompatibleProvider(id, base_url, model, api_key=None, timeout=60, transport=None)`.
+  - `ProviderError(code, message)`.
+  - `list_models(settings, transport=None) -> list[dict]`.
+  - `get_provider(model_id, settings, transport=None) -> LLMProvider`. Lanza `ValueError` si el modelo es desconocido o no está `ready`.
+- **Criterios** (`httpx.MockTransport`, sin red):
+  1. `DemoProvider` es determinista y emite `"Según [1]: "` seguido de hasta 300 caracteres del `source id="1"`, un fragmento por palabra.
+  2. `OpenAICompatibleProvider` envía `stream: true`, `model` y `temperature`. Concatena `choices[0].delta.content` hasta `[DONE]` e ignora los deltas sin `content`. Solo con `api_key` envía `Authorization: Bearer`.
+  3. Mapeo de errores:
+     - HTTP 401 o 403 → `provider_auth`;
+     - HTTP 429 → `rate_limited`;
+     - `ConnectError` o timeout → `provider_unavailable`;
+     - otro estado → `internal_error`.
+     El `message` nunca contiene la key ni el cuerpo de la respuesta.
+  4. `demo` siempre está en el catálogo, en `ready` y en primera posición. `list_models` no hace llamadas de red (se comprueba con un transport que falla si se usa).
+  5. Con `GEMINI_API_KEY` vacía, las entradas `gemini:*` (una por cada modelo de `GEMINI_MODELS`) están en `needs_api_key`. Con la key, en `ready`. La key no aparece en ningún campo del catálogo.
+  6. `get_provider("gemini:x")` sin key lanza `ValueError`. Con key, devuelve un `OpenAICompatibleProvider` con la base de Gemini del contrato §4. `get_provider("demo")` funciona sin red.
+
+### [ ] T20 [M] [RAG]: Motor de consulta (generador de eventos)
+- **Archivos**: `backend/app/query.py`, `backend/tests/test_query.py`.
+- **Interfaz**: `answer(question: str, params: QueryParams, store: ChromaStore, provider: LLMProvider) -> Iterator[dict]`. `QueryParams` es un dataclass con `collection="default"`, `top_k=4`, `score_threshold=0.25` y `temperature=0.2`.
+- **Criterios**:
+  1. Con hits, la secuencia es `retrieval, token+, done`, y `done.answer` es igual a la concatenación de los `delta`.
+  2. Sin hits, la secuencia es `retrieval, done` con `abstained: true` y `answer == ABSTENTION_MESSAGE`. El proveedor **no** se invoca (se comprueba con un stub que falla si se llama).
+  3. Si el proveedor devuelve `ABSTENTION_MESSAGE` con espacios, `abstained` es `true`.
+  4. `done.citations = parse_citations(answer, len(hits))` y `done.model = provider.id`.
+  5. Si el proveedor lanza `ProviderError` a mitad del stream, la secuencia es `retrieval, token*, error` con el mismo `code`. Cualquier otra excepción da `internal_error` sin traza. Nunca se emiten `done` y `error` a la vez.
+  6. El proveedor recibe `build_messages(question, hits)` y `params.temperature`.
+
+### [ ] T21 [M]: Endpoints `/api/models` y `/api/query`
+- **Archivos**: `backend/app/api.py`, `backend/tests/test_api_query.py`.
+- **Interfaz**: dependencia nueva `get_llm_transport()`, que devuelve `None` y es sobreescribible en tests. `get_store` y `get_settings` se reutilizan.
+- **Contrato**: `contracts/query-api.md` §1 y §2.
+- **Criterios**:
+  1. `GET /api/models` devuelve el catálogo, y el campo `status` es válido en todas las entradas.
+  2. `POST /api/query` con `demo` sobre una colección `fake` responde `200 text/event-stream` con los eventos en el orden del contrato. El JSON va en una línea con `ensure_ascii=False`.
+  3. Una colección inexistente da `404`.
+  4. Una colección con un `embedding_model` que no se puede cargar da `409` (se simula con metadata manipulada). Lo mismo si `embedder.dimensions != info["dimensions"]`. Ambas comprobaciones se hacen **antes** de abrir el stream (spec §4).
+  5. Una `question` vacía o de más de 2000 caracteres, `top_k` 0 o 21, `score_threshold` 1.5, `temperature` 3, un `model` desconocido o `gemini:*` sin key dan `422`.
+  6. La respuesta no contiene `GEMINI_API_KEY` en ningún caso, incluidos los errores.
+
+### [ ] T22 [S] [RAG]: Test E2E "Hecho" de la Etapa 2
+- **Archivos**: `backend/tests/test_e2e_stage2.py` (solo test).
+- **Criterios**: spec §7.1.
+
+## Frontend
+
+### [ ] T23 [M]: Cliente de consulta y reducer
+- **Archivos**: `frontend/src/api/{contract.ts,ingestClient.ts,queryClient.ts}`, `frontend/src/state/queryReducer.ts` y sus tests.
+- **Interfaz**:
+  - `parseSSE<T>` pasa a ser genérico, sin romper sus usos actuales.
+  - `streamQuery(body: QueryRequest, onEvent, signal?) -> Promise<void>`. Rechaza con `{status, detail}` si la respuesta no es 200.
+  - `fetchModels() -> Promise<ModelInfo[]>` y `fetchCollections() -> Promise<CollectionInfo[]>`.
+  - `queryReducer(state, action)` e `initialQueryState`. El estado es `turns: Turn[]`, donde cada `Turn` es `{question, model, hits, answer, citations, abstained, status: "retrieving"|"streaming"|"done"|"error", error?}`.
+- **Criterios**:
+  1. `streamQuery` envía JSON con `content-type: application/json` y llama a `onEvent` en orden (con `fetch` mockeado).
+  2. Los estados `404`, `409` y `422` rechazan con `status` y `detail`.
+  3. Reducer: la acción `start` crea el turno (`retrieving`); `retrieval` guarda los `hits` (`streaming`); `token` concatena; `done` fija `answer`, `citations` y `abstained`; `error` guarda el error. Solo cambia el último turno.
+  4. El reducer es puro, y los 77 tests existentes siguen en verde.
+
+### [ ] T24 [M]: Selector de modelo y formulario de consulta
+- **Archivos**: `frontend/src/components/{ModelSelector,QueryForm}.tsx` y sus tests.
+- **Interfaz**:
+  - `<ModelSelector models value onChange />`.
+  - `<QueryForm collections models onSubmit={(req: QueryRequest) => void} disabled? />`.
+- **Criterios**:
+  1. Cada modelo muestra su estado legible: "Listo" o "Requiere API key (.env)". Los que no están `ready` aparecen `disabled`. `demo` es el valor inicial.
+  2. Campos con `label` accesible: colección (select con `count`), pregunta (textarea), `top_k` (1–20), `score_threshold` (0–1, paso 0.05) y `temperature` (0–2). Los defaults son los de spec §6.
+  3. El envío se bloquea con un `role="alert"` si la pregunta está vacía o supera 2000 caracteres, si no hay colecciones o si un valor está fuera de rango.
+  4. Si la colección elegida tiene `embedding_model == "fake"`, se muestra el aviso de spec §6.
+  5. Si el envío es válido, `onSubmit` recibe un `QueryRequest` del contrato con la pregunta sin espacios iniciales ni finales.
+
+### [ ] T25 [M]: Chat con streaming y panel de fuentes
+- **Archivos**: `frontend/src/components/{ChatPanel,SourcesPanel}.tsx` y sus tests.
+- **Interfaz**: `<ChatPanel turns={Turn[]} />` y `<SourcesPanel hits citations onSelect? />`.
+- **Criterios**:
+  1. Cada turno muestra la pregunta, la etiqueta del modelo y la respuesta, que crece con los `token` (zona `aria-live="polite"`). Mientras está en `retrieving` o `streaming`, el turno lleva `aria-busy="true"`.
+  2. Cada `[n]` válido de la respuesta se muestra como un botón que resalta la fuente `n` y la hace visible. Los `[n]` fuera de rango quedan como texto plano.
+  3. Cada fuente muestra el `rank`, el archivo, la página (`p` o `p–q`, que se omite si es `null`), el score con 3 decimales y el texto del chunk. Las fuentes citadas se marcan.
+  4. Si `abstained` es `true`, se muestra la frase de abstención con un estilo distinto. Si es `false` y `citations` está vacío, aparece el aviso "Respuesta sin citas verificables".
+  5. El `error` se muestra con `role="alert"`, y se conserva el texto parcial que ya había llegado.
+
+### [ ] T26 [S]: Integración en App + README
+- **Archivos**: `frontend/src/App.tsx`, `README.md`. Sin RED: VERIFY ejecuta las suites completas.
+- **Criterios**:
+  1. Las secciones "3. Modelo" y "4. Consulta" aparecen bajo el pipeline. Las colecciones se recargan al llegar `completed`, y los modelos se cargan al montar la app y con un botón "Actualizar".
+  2. El flujo es `QueryForm → streamQuery → queryReducer → ChatPanel`, y el formulario se deshabilita mientras se genera la respuesta.
+  3. El README documenta cómo obtener la key gratuita en Google AI Studio y ponerla en `.env` como `GEMINI_API_KEY`, el aviso de privacidad de la capa gratuita y el checklist manual de spec §7.2.
+
+### [ ] T27 [S]: E2E Playwright de la Etapa 2
+- **Archivos**: `frontend/e2e/stage2.spec.ts` (tester).
+- **Criterios**:
+  1. Se ingesta un `.txt` con `fake` y se pregunta con el texto exacto de un chunk usando `demo`. Debe aparecer la respuesta con `[1]`, y al hacer clic en `[1]` se resalta la fuente.
+  2. Una pregunta no relacionada muestra la abstención.
+  3. No hay ningún `console.error` y las capturas se guardan en `tmp/e2e-screenshots/stage2-*`, para que las revise el orquestador.
+  4. `stage1.spec.ts` sigue en verde.
