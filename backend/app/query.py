@@ -44,6 +44,9 @@ def answer(question: str, params: QueryParams, store, provider) -> Iterator[dict
         yield {"stage": "error", "payload": {"code": "internal_error", "message": "Error interno al generar la respuesta."}}
         return
     text = "".join(parts)
+    if not text.strip():
+        yield _done(ABSTENTION_MESSAGE, [], True, provider.id)
+        return
     yield _done(text, parse_citations(text, len(hits)), text.strip() == ABSTENTION_MESSAGE, provider.id)
 
 

@@ -10,6 +10,7 @@ dependencies = [
     "chromadb",
     "sentence-transformers",
     "httpx",
+    "python-dotenv",
 ]
 
 [project.optional-dependencies]

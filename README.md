@@ -1,6 +1,6 @@
 # RAG Visual
 
-Aplicación interactiva para entender un sistema RAG. **Etapa 1 completada**: subida de documentos, ingesta con parámetros configurables, animación en vivo `Documento → Chunks → Embeddings → Base Vectorial` y persistencia real en ChromaDB.
+Aplicación interactiva para entender un sistema RAG. **Etapas 1 y 2**: subida de documentos, ingesta con parámetros configurables, animación en vivo `Documento → Chunks → Embeddings → Base Vectorial`, persistencia real en ChromaDB, selección de modelo gratuito (demo o Gemini free tier) y consulta RAG con respuesta en streaming y citas verificables.
 
 ## Requisitos
 
@@ -39,14 +39,25 @@ Copy-Item .env.example .env
 | `CHROMA_PATH` | Carpeta donde ChromaDB persiste los vectores (`./data/chroma`). |
 | `EMBEDDING_MODEL` | Modelo de embeddings por defecto (`all-MiniLM-L6-v2`, 384 dims). |
 | `EMBEDDING_BATCH_SIZE` | Chunks por lote al generar embeddings (32). |
+| `GEMINI_API_KEY` | Key gratuita de Google AI Studio (vacía = modelos `gemini:*` en `needs_api_key`). |
+| `GEMINI_MODELS` | Modelos Gemini a ofrecer, separados por comas. |
+| `LLM_TIMEOUT_S` | Timeout en segundos de las llamadas al LLM. |
 | `CORS_ORIGINS` | Orígenes permitidos, separados por comas (`http://localhost:5173`). |
+
+### Key gratuita de Gemini (opcional)
+
+1. Entra a https://aistudio.google.com/apikey con tu cuenta de Google y crea una API key (sin tarjeta).
+2. Pégala en `.env` como `GEMINI_API_KEY=...`. `.env` está en `.gitignore` y nunca se commitea.
+3. Reinicia el backend (con `--env-file .env`).
+
+**Privacidad:** en la capa gratuita de Google, los prompts (incluidos los fragmentos de tus documentos enviados como contexto) pueden usarse para mejorar sus productos. No uses documentos confidenciales con Gemini; usa el modelo demo.
 
 ## Arranque
 
 Backend (puerto 8000), desde la raíz con el venv activo:
 
 ```powershell
-uvicorn app.main:app --app-dir backend --port 8000
+uvicorn app.main:app --app-dir backend --port 8000 --env-file .env
 ```
 
 Frontend (el proxy de `/api` ya apunta a `localhost:8000`):
@@ -81,9 +92,20 @@ Con backend y frontend arrancados:
 5. Sube un PDF escaneado: debe aparecer un error claro (sin texto extraíble).
 6. Con el backend apagado, el envío debe mostrar un error de conexión.
 
+## Checklist manual de la Etapa 2
+
+1. Sin key: `GET /api/models` muestra `demo` en `ready` y `gemini:*` en `needs_api_key`.
+2. Con `GEMINI_API_KEY` en `.env` y backend reiniciado: `GET /api/models` muestra `gemini:*` en `ready`.
+3. `git status` no lista `.env`.
+4. En la UI, elige colección y modelo, pregunta: la respuesta llega en streaming con citas `[n]` clicables y panel de fuentes (archivo, score).
+5. Pregunta algo ajeno al documento: el modelo se abstiene.
+6. Apaga el backend durante una respuesta: aparece "No se pudo conectar con el servidor." y el formulario se vuelve a habilitar. (Si el stream se cierra limpio sin evento final, el mensaje es "La respuesta se interrumpió".)
+7. Con `GEMINI_API_KEY`, un PDF real y el embedder MiniLM: la respuesta de Gemini llega en streaming con citas clicables que señalan la página correcta.
+8. Después, cambia a `demo` y repite la misma pregunta sin reindexar.
+
 ## Limitaciones conocidas
 
-- No hay LLM ni consulta en la Etapa 1.
+- Sin historial persistente de chat; sin animación de la búsqueda vectorial (Etapa 3).
 - Solo chunking recursivo; duplicados solo `omitir`; solo animación `normal`.
 - No hay OCR: los PDF escaneados se rechazan.
 - Tope de 2000 chunks por documento.

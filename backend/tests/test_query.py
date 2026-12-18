@@ -114,3 +114,12 @@ def test_retrieval_scores_rounded_to_3_decimals(docs):
     assert any(h["score"] != round(h["score"], 3) for h in raw), "fixture sin scores largos"
     hits = list(answer("palabra3", _params(), docs, Stub()))[0]["payload"]["hits"]
     assert hits and all(h["score"] == round(h["score"], 3) for h in hits)
+
+
+@pytest.mark.parametrize("tokens", [(), ("  ", "\n")])
+def test_p17_empty_or_whitespace_output_abstains(docs, tokens):
+    evs = list(answer("palabra3", _params(), docs, Stub(tokens=tokens)))
+    st = _stages(evs)
+    assert st[0] == "retrieval" and st[-1] == "done" and st[1:-1] == ["token"] * len(tokens)
+    d = evs[-1]["payload"]
+    assert d["answer"] == ABSTENTION_MESSAGE and d["abstained"] is True and d["citations"] == []
