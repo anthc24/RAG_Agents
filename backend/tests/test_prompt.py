@@ -53,3 +53,7 @@ def test_parse_citations_valid_unique_sorted():
 
 def test_parse_citations_none():
     assert parse_citations("sin citas", 3) == []
+
+
+def test_parse_citations_huge_digit_run_does_not_raise():
+    assert parse_citations("x [" + "9" * 5000 + "] y [2]", 3) == [2]

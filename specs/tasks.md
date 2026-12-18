@@ -230,9 +230,10 @@
 | P4 | T12 | `error` en `storing` se marca en nodo Embeddings | Etapa 3 (añadir `stage` al payload de `error`) |
 | P5 | T10 | `parseSSE`: frame malformado → `SyntaxError`, no `{status, detail}`; reducer ignora `existing_filename` | Etapa 3 / si se muestra el duplicado |
 | P6 | T5/T6 | Consulta debe validar modelo+dimensión de la colección; `top_k > 0` | Modelo+dimensión **hecho en T17**; `top_k > 0` → **T21** (obligatorio, regla §10.3.1) |
-| P14 | T17 | `score` sin redondear a 3 decimales (contrato §2); colección sin metadatos `embedding_model`/`dimensions` da `EmbeddingModelMismatch` confuso; faltan tests de umbral que descarta todo y de hit PDF con `page` | **T20/T21** (redondeo al construir el payload) · resto mejora menor |
-| P15 | T18 | `parse_citations`: `int()` sobre racha enorme de dígitos lanza `ValueError` (usar `\d{1,4}`) y no reconoce `[1, 3]`; `source id` sale de `enumerate`, no de `rank`; filename con `\n` no se normaliza; faltan tests de `</SOURCES>` en mayúsculas, comillas en filename y `hits=[]` | **T20** (consumidor de las citas; el `ValueError` es obligatorio allí) |
-| P16 | T19 | `stream` solo mapea `ConnectError/Timeout/NetworkError`; otras excepciones httpx (`RemoteProtocolError`, `DecodingError`) salen sin mapear; stream cortado sin `[DONE]` termina sin error | **T20** (criterio 5: `internal_error` sin traza; verificar en su revisión) |
+| P14 | T17 | `score` sin redondear a 3 decimales (contrato §2); colección sin metadatos `embedding_model`/`dimensions` da `EmbeddingModelMismatch` confuso; faltan tests de umbral que descarta todo y de hit PDF con `page` | Redondeo **hecho en T20** · resto mejora menor |
+| P15 | T18 | `parse_citations`: `int()` sobre racha enorme de dígitos lanza `ValueError` (usar `\d{1,4}`) y no reconoce `[1, 3]`; `source id` sale de `enumerate`, no de `rank`; filename con `\n` no se normaliza; faltan tests de `</SOURCES>` en mayúsculas, comillas en filename y `hits=[]` | `ValueError` **hecho en T20** (`\d{1,4}`) · resto mejora menor |
+| P16 | T19 | `stream` solo mapea `ConnectError/Timeout/NetworkError`; otras excepciones httpx (`RemoteProtocolError`, `DecodingError`) salen sin mapear; stream cortado sin `[DONE]` termina sin error | Excepciones **hecho en T20** (`internal_error` sin traza) · stream sin `[DONE]` aceptado |
+| P17 | T20 | Proveedor sin tokens → `done` con `answer=""` y `abstained=false` (contrato no lo define); sin test de "hay chunks pero todos bajo el umbral" ni aserción de `discarded`/`embedding_model` en el payload `retrieval` | T22 (E2E) o mejora menor |
 | P7 | T5 | ~~Carrera entre `ensure_collection` concurrentes~~ | **Hecho en T15** |
 | P12 | cierre | Con muchas tarjetas el inspector se abre al final de la página, lejos de la tarjeta | Mejora menor de UI (Etapa 3, inspector) |
 | P13 | T15 | Locks por proceso (un solo worker de uvicorn, documentado en README); lock por documento retenido durante el stream; dict de locks sin purga | Revisar si se despliega con varios workers |
@@ -304,7 +305,7 @@
   5. Con `GEMINI_API_KEY` vacía, las entradas `gemini:*` (una por cada modelo de `GEMINI_MODELS`) están en `needs_api_key`. Con la key, en `ready`. La key no aparece en ningún campo del catálogo.
   6. `get_provider("gemini:x")` sin key lanza `ValueError`. Con key, devuelve un `OpenAICompatibleProvider` con la base de Gemini del contrato §4. `get_provider("demo")` funciona sin red.
 
-### [ ] T20 [M] [RAG]: Motor de consulta (generador de eventos)
+### [x] T20 [M] [RAG]: Motor de consulta (generador de eventos)
 - **Archivos**: `backend/app/query.py`, `backend/tests/test_query.py`.
 - **Interfaz**: `answer(question: str, params: QueryParams, store: ChromaStore, provider: LLMProvider) -> Iterator[dict]`. `QueryParams` es un dataclass con `collection="default"`, `top_k=4`, `score_threshold=0.25` y `temperature=0.2`.
 - **Criterios**:
@@ -314,6 +315,9 @@
   4. `done.citations = parse_citations(answer, len(hits))` y `done.model = provider.id`.
   5. Si el proveedor lanza `ProviderError` a mitad del stream, la secuencia es `retrieval, token*, error` con el mismo `code`. Cualquier otra excepción da `internal_error` sin traza. Nunca se emiten `done` y `error` a la vez.
   6. El proveedor recibe `build_messages(question, hits)` y `params.temperature`.
+  7. (P14) En el evento `retrieval`, cada `hits[i].score` va redondeado a 3 decimales (contrato §2).
+  8. (P15) `parse_citations` no lanza con una respuesta del modelo que contiene `[` + 5000 dígitos + `]` (solo cuenta `[n]` de 1–4 dígitos). Alcance ampliado: `backend/app/retrieval.py`, `backend/tests/test_prompt.py`.
+- **Nota P16**: el criterio 5 cubre las excepciones de httpx sin mapear (p. ej. `RemoteProtocolError`), que deben salir como `internal_error` sin traza.
 
 ### [ ] T21 [M]: Endpoints `/api/models` y `/api/query`
 - **Archivos**: `backend/app/api.py`, `backend/tests/test_api_query.py`.
@@ -326,6 +330,7 @@
   4. Una colección con un `embedding_model` que no se puede cargar da `409` (se simula con metadata manipulada). Lo mismo si `embedder.dimensions != info["dimensions"]`. Ambas comprobaciones se hacen **antes** de abrir el stream (spec §4).
   5. Una `question` vacía o de más de 2000 caracteres, `top_k` 0 o 21, `score_threshold` 1.5, `temperature` 3, un `model` desconocido o `gemini:*` sin key dan `422`.
   6. La respuesta no contiene `GEMINI_API_KEY` en ningún caso, incluidos los errores.
+- **Nota T20**: `answer()` es un generador perezoso: `CollectionNotFound` y `EmbeddingModelMismatch` solo saltan al iterar. Por eso el criterio 4 exige validar colección y embedder **antes** de crear el `StreamingResponse`; si no, sale un 200 truncado.
 
 ### [ ] T22 [S] [RAG]: Test E2E "Hecho" de la Etapa 2
 - **Archivos**: `backend/tests/test_e2e_stage2.py` (solo test).

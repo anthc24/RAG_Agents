@@ -84,4 +84,4 @@ def build_messages(question: str, hits: list[dict]) -> list[dict]:
 
 
 def parse_citations(answer: str, n_hits: int) -> list[int]:
-    return sorted({int(m) for m in re.findall(r"\[(\d+)\]", answer) if 1 <= int(m) <= n_hits})
+    return sorted({int(m) for m in re.findall(r"\[(\d{1,4})\]", answer) if 1 <= int(m) <= n_hits})
