@@ -1,4 +1,5 @@
 import os
+import threading
 from dataclasses import dataclass
 
 # Antes de importar chromadb: Settings lee el entorno, así otros clientes en el mismo path coinciden.
@@ -22,11 +23,16 @@ class SearchHit:
 class ChromaStore:
     def __init__(self, path: str):
         self._client = chromadb.PersistentClient(path=path)
+        self._lock = threading.Lock()
 
     def _col(self, name: str):
         return self._client.get_collection(name, embedding_function=None)
 
     def ensure_collection(self, name: str, embedding_model: str, dimensions: int):
+        with self._lock:
+            self._ensure_collection(name, embedding_model, dimensions)
+
+    def _ensure_collection(self, name: str, embedding_model: str, dimensions: int):
         existing = {c.name for c in self._client.list_collections()}
         if name in existing:
             md = self._col(name).metadata or {}

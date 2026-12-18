@@ -1,4 +1,5 @@
 import json
+import threading
 from functools import lru_cache
 from pathlib import Path
 
@@ -17,13 +18,22 @@ ALLOWED_EXT = {".pdf", ".txt", ".md"}
 DEFAULT_SEPARATORS = '["\\n\\n", "\\n", ". ", " ", ""]'
 
 
+_store_lock = threading.Lock()
+
+
 @lru_cache
 def _store_for(path: str) -> ChromaStore:
     return ChromaStore(path)
 
 
+def _locked_store_for(path: str) -> ChromaStore:
+    # lru_cache no serializa fallos de caché concurrentes: Chroma lanza KeyError al crear 2 clientes.
+    with _store_lock:
+        return _store_for(path)
+
+
 def get_store(settings: Settings = Depends(get_settings)) -> ChromaStore:
-    return _store_for(settings.chroma_path)
+    return _locked_store_for(settings.chroma_path)
 
 
 class CollectionOut(BaseModel):

@@ -1,6 +1,7 @@
 import hashlib
 import logging
 import math
+import threading
 from bisect import bisect_right
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -12,6 +13,16 @@ from app.ingestion.loaders import NoExtractableText, UnsupportedFileType, load_d
 log = logging.getLogger(__name__)
 
 _NO_TEXT = "El documento no contiene texto extraíble; si es un PDF escaneado se requiere OCR (no soportado)."
+# shortcut: un lock por (coleccion, doc) que nunca se libera del dict; aceptable en v1, purgar si crece.
+_locks: dict[tuple[str, str], threading.Lock] = {}
+_locks_guard = threading.Lock()
+
+
+def _doc_lock(col, doc_id):
+    with _locks_guard:
+        return _locks.setdefault((col, doc_id), threading.Lock())
+
+
 _INTERNAL = "Error interno al procesar el documento."
 
 
@@ -40,6 +51,8 @@ def ingest(filename, data, params: IngestParams, embedder, store, settings: Sett
     doc_id = compute_doc_id(data)
     col = params.collection_name
     writing = False
+    lock = _doc_lock(col, doc_id)
+    lock.acquire()  # serializa ingestas del mismo documento; el 2.º reintenta el precheck y salta
     try:
         cols = {c["name"]: c for c in store.list_collections()}
         if col in cols:
@@ -89,8 +102,8 @@ def ingest(filename, data, params: IngestParams, embedder, store, settings: Sett
                              "norm": math.sqrt(sum(float(x) ** 2 for x in v))}
                             for c, v in zip(batch, vecs)]})
 
-        writing = True
         store.ensure_collection(col, embedder.name, embedder.dimensions)
+        writing = True  # tras ensure_collection: un mismatch no debe borrar el documento existente
         store.upsert(col, [f"{doc_id}:{c.index}" for c in chunks], vectors, [c.text for c in chunks],
                      [{"doc_id": doc_id, "filename": filename, "chunk_index": c.index,
                        "start": c.start, "end": c.end, "page": p, "page_end": pe}
@@ -109,3 +122,5 @@ def ingest(filename, data, params: IngestParams, embedder, store, settings: Sett
             except Exception:
                 log.exception("Fallo al limpiar %s", doc_id)
         yield _err(doc_id, "internal_error", _INTERNAL)
+    finally:
+        lock.release()

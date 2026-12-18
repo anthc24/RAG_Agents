@@ -205,17 +205,32 @@
   5. Capturas en `tmp/e2e-screenshots/` (formulario inicial, pipeline completado, inspector abierto) revisadas por el orquestador.
 - **Nota**: requiere que el usuario pare sus servidores en `:8000`/`:5173` antes de ejecutar el E2E.
 
+### [x] T15 [M] [RAG] — Concurrencia: ingestas simultáneas (incluye P7)
+- **Origen**: cierre Etapa 1 — E2E con 2 workers colgado; reproducido en backend: la 1.ª petición concurrente tras arrancar da `500` con `KeyError: '<chroma_path>'`.
+- **Causa raíz**: `backend/app/api.py` `_store_for`/`get_store` (`@lru_cache`, dependencia síncrona en threadpool) crea dos `chromadb.PersistentClient` a la vez sobre el mismo path; la caché interna de Chroma no es thread-safe. P7: `ChromaStore.ensure_collection` hace check-then-create sin lock.
+- **Archivos**: `backend/app/api.py`, `backend/app/vector_store.py`; test `backend/tests/test_concurrency.py` (ya en RED, intermitente).
+- **Criterios**:
+  1. Dos `POST /api/ingest` simultáneos (colecciones distintas y misma colección nueva) terminan ambos en `completed` < 30 s; el test pasa 10 de 10 ejecuciones seguidas.
+  2. Creación del store serializada (lock) o hecha una sola vez antes de atender peticiones; `get_store` sigue siendo sobreescribible en tests.
+  3. `ensure_collection` es segura ante creación concurrente de la misma colección y mantiene la regla una colección = un modelo (`EmbeddingModelMismatch`).
+  4. `npm run test:e2e` pasa con la configuración por defecto (workers en paralelo).
+  5. (rag-review WARN) Dos ingestas simultáneas del **mismo archivo** en la misma colección: exactamente una escribe (`skipped: false`) y la otra devuelve `skipped: true`; `collection_count` final = nº de chunks (sin pérdida ni duplicados). Implementación: lock por `(colección, doc_id)` que cubra `has_document` → upsert → limpieza.
+  6. (rag-review WARN) Si `ensure_collection` lanza `EmbeddingModelMismatch` dentro del stream, **no** se llama `delete_document` (el flag de escritura se activa después de `ensure_collection`, justo antes del upsert): nunca se borran vectores de otra ingesta.
+- **Límite documentado**: locks por proceso; la v1 asume un único worker de uvicorn. **Pendiente README** (ningún agente tiene `README.md` en su scope; lo edita el usuario): línea en "Limitaciones conocidas" + `npm run test:e2e` en "Tests".
+
 ## Pendientes no bloqueantes (consolidado tras T13)
 
 | # | Origen | Pendiente | Destino propuesto |
 | :- | :- | :- | :- |
-| P1 | T13 | Checklist manual con PDF real | **Ahora** (cierra Etapa 1) |
-| P2 | T12 | Re-render de todas las tarjetas en cada `embedding` (2000 chunks) | Ahora, solo si P1 muestra lentitud |
+| P1 | T13 | ~~Checklist manual con PDF real~~ | **Hecho**: PDF real con MiniLM (384 dims) por el usuario + E2E Playwright (duplicado, visual); persistencia tras reinicio cubierta por T8 |
+| P2 | T12 | ~~Re-render con 2000 chunks~~ | **Medido, no requiere cambio**: 1934 chunks en ~2 s, inspector ~140 ms (E2E `stage1-large`) |
 | P3 | T11 | ~~`collection_name` sin regex ni `trim()` en el form~~ | **Hecho en T11b** |
 | P4 | T12 | `error` en `storing` se marca en nodo Embeddings | Etapa 3 (añadir `stage` al payload de `error`) |
 | P5 | T10 | `parseSSE`: frame malformado → `SyntaxError`, no `{status, detail}`; reducer ignora `existing_filename` | Etapa 3 / si se muestra el duplicado |
 | P6 | T5/T6 | Consulta debe validar modelo+dimensión de la colección; `top_k > 0` | **Etapa 2** (obligatorio, regla §10.3.1) |
-| P7 | T5 | Carrera entre `ensure_collection` concurrentes (misma colección nueva) | Etapa 2 |
+| P7 | T5 | ~~Carrera entre `ensure_collection` concurrentes~~ | **Hecho en T15** |
+| P12 | cierre | Con muchas tarjetas el inspector se abre al final de la página, lejos de la tarjeta | Mejora menor de UI (Etapa 3, inspector) |
+| P13 | T15 | Locks por proceso (un solo worker de uvicorn; README pendiente); lock por documento retenido durante el stream; dict de locks sin purga | Revisar si se despliega con varios workers |
 | P8 | T3/T3b | Separadores de oración (`". "` corta "Sr."; sin `?`/`!`); solape 0 entre párrafos | Etapa 3 (comparador de chunking) |
 | P9 | T6 | Límite 2000 chunks ≈ 0,9 MB de texto con size 500 | Documentado en README; revisar si se piden docs largos |
 | P11 | T14 | Duplicado (`skipped`): los nodos quedan vacíos y Base Vectorial no muestra `collectionCount` (solo se pinta si `stored > 0`) | Mejora menor de UI |
