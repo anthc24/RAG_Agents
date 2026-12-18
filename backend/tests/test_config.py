@@ -55,6 +55,42 @@ def test_env_example_and_gitignore():
     assert ".env" in lines and "data/" in lines
 
 
+LLM_VARS = ["GEMINI_API_KEY", "GEMINI_MODELS", "LLM_TIMEOUT_S"]
+
+
+@pytest.mark.unit
+def test_llm_defaults(monkeypatch):
+    for v in LLM_VARS:
+        monkeypatch.delenv(v, raising=False)
+    s = _settings()
+    assert s.gemini_api_key == ""
+    assert s.gemini_models == ["gemini-2.5-flash"]
+    assert s.llm_timeout_s == 60.0
+
+
+@pytest.mark.unit
+def test_llm_env_overrides(monkeypatch):
+    monkeypatch.setenv("GEMINI_MODELS", "a,b")
+    monkeypatch.setenv("LLM_TIMEOUT_S", "5")
+    s = _settings()
+    assert s.gemini_models == ["a", "b"]
+    assert s.llm_timeout_s == 5.0 and isinstance(s.llm_timeout_s, float)
+
+
+@pytest.mark.unit
+def test_env_example_llm_vars():
+    lines = [l.strip() for l in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()]
+    for v in LLM_VARS:
+        assert any(l.startswith(v + "=") for l in lines), v
+    assert "GEMINI_API_KEY=" in lines
+
+
+@pytest.mark.unit
+def test_httpx_is_runtime_dependency():
+    cfg = tomllib.loads((ROOT / "backend" / "pyproject.toml").read_text(encoding="utf-8"))
+    assert any(d.lower().startswith("httpx") for d in cfg["project"]["dependencies"])
+
+
 @pytest.mark.unit
 def test_pytest_markers():
     cfg = tomllib.loads((ROOT / "backend" / "pyproject.toml").read_text(encoding="utf-8"))

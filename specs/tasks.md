@@ -248,7 +248,7 @@
 
 ## Backend
 
-### [ ] T16 [S]: Configuración de la Etapa 2
+### [x] T16 [S]: Configuración de la Etapa 2
 - **Archivos**: `backend/app/config.py`, `.env.example`, `backend/pyproject.toml` (`httpx` pasa a dependencia de runtime), `backend/tests/test_config.py`.
 - **Interfaz**: `Settings` añade `gemini_api_key: str`, `gemini_models: list[str]`, `llm_timeout_s: float`.
 - **Criterios**:

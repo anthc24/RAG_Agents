@@ -9,10 +9,11 @@ dependencies = [
     "pypdf",
     "chromadb",
     "sentence-transformers",
+    "httpx",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "httpx"]
+dev = ["pytest"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
