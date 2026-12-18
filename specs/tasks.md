@@ -236,6 +236,7 @@
 | P17 | T20 | Proveedor sin tokens → `done` con `answer=""` y `abstained=false` (contrato no lo define); sin test de "hay chunks pero todos bajo el umbral" ni aserción de `discarded`/`embedding_model` en el payload `retrieval` | Umbral + `discarded` **cubierto en T22** · respuesta vacía → abstención (opción A del usuario) en **T26** criterio 5 |
 | P18 | T21 | Detail del 422 de modelo sin `status` (contrato §1; viene de `get_provider`, T19); `COLLECTION_RE` nueva pero ingesta mantiene el literal duplicado; `max_length` de `question` se aplica antes del `strip` (más estricto que el contrato) | Mejora menor |
 | P19 | usuario | El backend no lee `.env`: `config.py` usa solo `os.environ` y el README arranca uvicorn sin `--env-file` | **T26** (criterio 4, aprobado por el usuario) |
+| P21 | T27 | Visual (capturas E2E): el formulario "4. Consulta" no usa la rejilla del de ingesta (labels y controles en línea, textarea diminuto); "Actualizar" ocupa todo el ancho; los turnos del chat no tienen separación visual; la sección "3. Modelo" solo tiene el botón (el selector vive en "4. Consulta") | Propuesta **T28 [S]** de pulido visual, pendiente de aprobación |
 | P20 | T23 | `streamQuery` no detecta un stream que termina sin `done` ni `error` (el turno quedaría en `streaming` y el formulario bloqueado) | **T26** (App: al resolver `streamQuery` sin evento final, despachar `error`) o mejora menor |
 | P7 | T5 | ~~Carrera entre `ensure_collection` concurrentes~~ | **Hecho en T15** |
 | P12 | cierre | Con muchas tarjetas el inspector se abre al final de la página, lejos de la tarjeta | Mejora menor de UI (Etapa 3, inspector) |
@@ -387,7 +388,7 @@
   5. (P17, decisión del usuario: opción A) Si el proveedor termina sin emitir ningún token (o solo espacios), `done` lleva `answer == ABSTENTION_MESSAGE`, `abstained: true` y `citations: []`.
   6. (P20) Si `streamQuery` se resuelve sin haber recibido `done` ni `error`, la App despacha un `error` (`code: "internal_error"`, mensaje "La respuesta se interrumpió") y el formulario vuelve a habilitarse. Si `streamQuery` rechaza (`{status, detail}`), también se despacha `error` con el `detail`.
 
-### [ ] T27 [S]: E2E Playwright de la Etapa 2
+### [x] T27 [S]: E2E Playwright de la Etapa 2
 - **Archivos**: `frontend/e2e/stage2.spec.ts` (tester).
 - **Criterios**:
   1. Se ingesta un `.txt` con `fake` y se pregunta con el texto exacto de un chunk usando `demo`. Debe aparecer la respuesta con `[1]`, y al hacer clic en `[1]` se resalta la fuente.

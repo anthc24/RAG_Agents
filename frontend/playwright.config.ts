@@ -14,7 +14,7 @@ export default defineConfig({
       url: "http://localhost:8000/api/health",
       reuseExistingServer: false,
       timeout: 120_000,
-      env: { EMBEDDING_MODEL: "fake", CHROMA_PATH: chroma },
+      env: { EMBEDDING_MODEL: "fake", CHROMA_PATH: chroma, GEMINI_API_KEY: "" },
     },
     {
       command: "npm run dev -- --port 5173 --strictPort",

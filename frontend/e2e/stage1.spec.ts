@@ -15,7 +15,7 @@ test("etapa 1: ingesta completa con duplicado", async ({ page }) => {
   const fill = async () => {
     await page.getByLabel("Archivo").setInputFiles(file);
     await page.getByLabel("Modelo de embeddings").selectOption("fake");
-    await page.getByLabel("Colección").fill(collection);
+    await page.getByRole("textbox", { name: "Colección" }).fill(collection);
   };
 
   await page.goto("/");

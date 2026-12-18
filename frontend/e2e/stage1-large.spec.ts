@@ -17,7 +17,7 @@ test("etapa 1: documento grande (P2)", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Archivo").setInputFiles({ name: "large.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
   await page.getByLabel("Modelo de embeddings").selectOption("fake");
-  await page.getByLabel("Colección").fill(`large-${Date.now()}`);
+  await page.getByRole("textbox", { name: "Colección" }).fill(`large-${Date.now()}`);
   const t0 = Date.now();
   await page.getByRole("button", { name: "Ingestar" }).click();
 
