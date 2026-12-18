@@ -229,11 +229,12 @@
 | P3 | T11 | ~~`collection_name` sin regex ni `trim()` en el form~~ | **Hecho en T11b** |
 | P4 | T12 | `error` en `storing` se marca en nodo Embeddings | Etapa 3 (añadir `stage` al payload de `error`) |
 | P5 | T10 | `parseSSE`: frame malformado → `SyntaxError`, no `{status, detail}`; reducer ignora `existing_filename` | Etapa 3 / si se muestra el duplicado |
-| P6 | T5/T6 | Consulta debe validar modelo+dimensión de la colección; `top_k > 0` | Modelo+dimensión **hecho en T17**; `top_k > 0` → **T21** (obligatorio, regla §10.3.1) |
+| P6 | T5/T6 | Consulta debe validar modelo+dimensión de la colección; `top_k > 0` | **Hecho**: modelo+dimensión en T17; `top_k` 1–20 y 404/409 antes del stream en T21 (obligatorio, regla §10.3.1) |
 | P14 | T17 | `score` sin redondear a 3 decimales (contrato §2); colección sin metadatos `embedding_model`/`dimensions` da `EmbeddingModelMismatch` confuso; faltan tests de umbral que descarta todo y de hit PDF con `page` | Redondeo **hecho en T20** · resto mejora menor |
 | P15 | T18 | `parse_citations`: `int()` sobre racha enorme de dígitos lanza `ValueError` (usar `\d{1,4}`) y no reconoce `[1, 3]`; `source id` sale de `enumerate`, no de `rank`; filename con `\n` no se normaliza; faltan tests de `</SOURCES>` en mayúsculas, comillas en filename y `hits=[]` | `ValueError` **hecho en T20** (`\d{1,4}`) · resto mejora menor |
 | P16 | T19 | `stream` solo mapea `ConnectError/Timeout/NetworkError`; otras excepciones httpx (`RemoteProtocolError`, `DecodingError`) salen sin mapear; stream cortado sin `[DONE]` termina sin error | Excepciones **hecho en T20** (`internal_error` sin traza) · stream sin `[DONE]` aceptado |
 | P17 | T20 | Proveedor sin tokens → `done` con `answer=""` y `abstained=false` (contrato no lo define); sin test de "hay chunks pero todos bajo el umbral" ni aserción de `discarded`/`embedding_model` en el payload `retrieval` | T22 (E2E) o mejora menor |
+| P18 | T21 | Detail del 422 de modelo sin `status` (contrato §1; viene de `get_provider`, T19); `COLLECTION_RE` nueva pero ingesta mantiene el literal duplicado; `max_length` de `question` se aplica antes del `strip` (más estricto que el contrato) | Mejora menor |
 | P7 | T5 | ~~Carrera entre `ensure_collection` concurrentes~~ | **Hecho en T15** |
 | P12 | cierre | Con muchas tarjetas el inspector se abre al final de la página, lejos de la tarjeta | Mejora menor de UI (Etapa 3, inspector) |
 | P13 | T15 | Locks por proceso (un solo worker de uvicorn, documentado en README); lock por documento retenido durante el stream; dict de locks sin purga | Revisar si se despliega con varios workers |
@@ -319,7 +320,7 @@
   8. (P15) `parse_citations` no lanza con una respuesta del modelo que contiene `[` + 5000 dígitos + `]` (solo cuenta `[n]` de 1–4 dígitos). Alcance ampliado: `backend/app/retrieval.py`, `backend/tests/test_prompt.py`.
 - **Nota P16**: el criterio 5 cubre las excepciones de httpx sin mapear (p. ej. `RemoteProtocolError`), que deben salir como `internal_error` sin traza.
 
-### [ ] T21 [M]: Endpoints `/api/models` y `/api/query`
+### [x] T21 [M]: Endpoints `/api/models` y `/api/query`
 - **Archivos**: `backend/app/api.py`, `backend/tests/test_api_query.py`.
 - **Interfaz**: dependencia nueva `get_llm_transport()`, que devuelve `None` y es sobreescribible en tests. `get_store` y `get_settings` se reutilizan.
 - **Contrato**: `contracts/query-api.md` §1 y §2.

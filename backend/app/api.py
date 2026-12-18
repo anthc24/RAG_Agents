@@ -5,16 +5,19 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from app.config import Settings, get_settings
-from app.embeddings import EMBEDDING_MODELS, get_embedder
+from app.embeddings import EMBEDDING_MODELS, UnknownEmbeddingModel, get_embedder
+from app.llm import get_provider, list_models
 from app.pipeline import IngestParams, ingest
+from app.query import QueryParams, answer
 from app.vector_store import ChromaStore
 
 router = APIRouter(prefix="/api")
 
-ALLOWED_EXT = {".pdf", ".txt", ".md"}
+COLLECTION_RE = r"^[a-zA-Z0-9][a-zA-Z0-9._-]{1,61}[a-zA-Z0-9]$"
+ALLOWED_EXT ={".pdf", ".txt", ".md"}
 DEFAULT_SEPARATORS = '["\\n\\n", "\\n", ". ", " ", ""]'
 
 
@@ -99,6 +102,65 @@ async def ingest_endpoint(
 
     def gen():
         for e in ingest(filename, data, params, embedder, store, settings):
+            yield f"event: {e['stage']}\ndata: {json.dumps(e, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+def get_llm_transport():
+    return None  # los tests inyectan httpx.MockTransport
+
+
+@router.get("/models")
+def models(settings: Settings = Depends(get_settings), transport=Depends(get_llm_transport)):
+    return list_models(settings, transport)
+
+
+class QueryIn(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    collection: str = Field("default", pattern=COLLECTION_RE)
+    model: str = "demo"
+    top_k: int = Field(4, ge=1, le=20)
+    score_threshold: float = Field(0.25, ge=0, le=1)
+    temperature: float = Field(0.2, ge=0, le=2)
+
+    @field_validator("question")
+    @classmethod
+    def _strip(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("question no puede estar vacía")
+        return v
+
+
+@router.post("/query")
+def query_endpoint(
+    body: QueryIn,
+    settings: Settings = Depends(get_settings),
+    store: ChromaStore = Depends(get_store),
+    transport=Depends(get_llm_transport),
+):
+    try:
+        provider = get_provider(body.model, settings, transport)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    info = store.collection_info(body.collection)
+    if info is None:
+        raise HTTPException(404, f"La colección '{body.collection}' no existe")
+    try:
+        embedder = get_embedder(info["embedding_model"])
+    except UnknownEmbeddingModel:
+        raise HTTPException(409, f"La colección usa el modelo '{info['embedding_model']}', que este servidor no puede cargar")
+    if embedder.dimensions != info["dimensions"]:
+        raise HTTPException(
+            409,
+            f"La colección usa el modelo '{info['embedding_model']}' ({info['dimensions']} dims); "
+            f"el embedder resuelto tiene {embedder.dimensions} dims",
+        )
+    params = QueryParams(body.collection, body.top_k, body.score_threshold, body.temperature)
+
+    def gen():
+        for e in answer(body.question, params, store, provider):
             yield f"event: {e['stage']}\ndata: {json.dumps(e, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
