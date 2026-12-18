@@ -236,7 +236,8 @@
 | P17 | T20 | Proveedor sin tokens → `done` con `answer=""` y `abstained=false` (contrato no lo define); sin test de "hay chunks pero todos bajo el umbral" ni aserción de `discarded`/`embedding_model` en el payload `retrieval` | Umbral + `discarded` **cubierto en T22** · respuesta vacía → abstención (opción A del usuario) en **T26** criterio 5 |
 | P18 | T21 | Detail del 422 de modelo sin `status` (contrato §1; viene de `get_provider`, T19); `COLLECTION_RE` nueva pero ingesta mantiene el literal duplicado; `max_length` de `question` se aplica antes del `strip` (más estricto que el contrato) | Mejora menor |
 | P19 | usuario | El backend no lee `.env`: `config.py` usa solo `os.environ` y el README arranca uvicorn sin `--env-file` | **T26** (criterio 4, aprobado por el usuario) |
-| P21 | T27 | Visual (capturas E2E): el formulario "4. Consulta" no usa la rejilla del de ingesta (labels y controles en línea, textarea diminuto); "Actualizar" ocupa todo el ancho; los turnos del chat no tienen separación visual; la sección "3. Modelo" solo tiene el botón (el selector vive en "4. Consulta") | Propuesta **T28 [S]** de pulido visual, pendiente de aprobación |
+| P21 | T27 | Visual (capturas E2E): el formulario "4. Consulta" no usa la rejilla del de ingesta (labels y controles en línea, textarea diminuto); "Actualizar" ocupa todo el ancho; los turnos del chat no tienen separación visual; la sección "3. Modelo" solo tiene el botón (el selector vive en "4. Consulta") | **T28** (aprobada por el usuario; el selector sigue en "4. Consulta") |
+| P22 | T28 | Tras ingestar, "4. Consulta" no preselecciona la colección recién ingestada (se queda en la primera de la lista); "3. Modelo" solo contiene el botón "Actualizar" (hueco visual) | Mejora menor de UX (Etapa 3) |
 | P20 | T23 | `streamQuery` no detecta un stream que termina sin `done` ni `error` (el turno quedaría en `streaming` y el formulario bloqueado) | **T26** (App: al resolver `streamQuery` sin evento final, despachar `error`) o mejora menor |
 | P7 | T5 | ~~Carrera entre `ensure_collection` concurrentes~~ | **Hecho en T15** |
 | P12 | cierre | Con muchas tarjetas el inspector se abre al final de la página, lejos de la tarjeta | Mejora menor de UI (Etapa 3, inspector) |
@@ -395,3 +396,12 @@
   2. Una pregunta no relacionada muestra la abstención.
   3. No hay ningún `console.error` y las capturas se guardan en `tmp/e2e-screenshots/stage2-*`, para que las revise el orquestador.
   4. `stage1.spec.ts` sigue en verde.
+
+### [x] T28 [S]: Pulido visual de Modelo, Consulta y Chat (P21)
+- **Archivos**: `frontend/src/styles.css`, y solo si hace falta para aplicar clases: `frontend/src/components/{QueryForm,ChatPanel,SourcesPanel}.tsx` y `frontend/src/App.tsx`. Sin cambios de interfaz, de textos ni de atributos accesibles.
+- **Nota SDD**: sin RED (solo estilos). VERIFY ejecuta vitest, build y el E2E completo; el orquestador revisa las capturas.
+- **Criterios**:
+  1. "4. Consulta" usa la misma rejilla y estilo de tarjeta que el formulario de ingesta: label encima de cada control, la pregunta ocupa todo el ancho con al menos 3 filas, y los numéricos (`top_k`, umbral, temperatura) van en una misma fila.
+  2. El botón "Actualizar" tiene ancho automático, como el resto de botones.
+  3. Cada turno del chat es una tarjeta separada: la pregunta destacada, el modelo como etiqueta pequeña, la respuesta y debajo sus fuentes.
+  4. Los 135 tests de vitest y los 3 E2E siguen en verde sin modificar tests. Se regeneran las capturas `stage2-*`.
