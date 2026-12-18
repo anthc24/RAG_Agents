@@ -367,9 +367,9 @@
   4. Si la colección elegida tiene `embedding_model == "fake"`, se muestra el aviso de spec §6.
   5. Si el envío es válido, `onSubmit` recibe un `QueryRequest` del contrato con la pregunta sin espacios iniciales ni finales.
 
-### [ ] T25 [M]: Chat con streaming y panel de fuentes
+### [x] T25 [M]: Chat con streaming y panel de fuentes
 - **Archivos**: `frontend/src/components/{ChatPanel,SourcesPanel}.tsx` y sus tests.
-- **Interfaz**: `<ChatPanel turns={Turn[]} />` y `<SourcesPanel hits citations onSelect? />`.
+- **Interfaz**: `<ChatPanel turns={Turn[]} />` y `<SourcesPanel hits citations highlighted? onSelect? />` (`highlighted?: number` añadido en RED: ChatPanel guarda la fuente resaltada).
 - **Criterios**:
   1. Cada turno muestra la pregunta, la etiqueta del modelo y la respuesta, que crece con los `token` (zona `aria-live="polite"`). Mientras está en `retrieving` o `streaming`, el turno lleva `aria-busy="true"`.
   2. Cada `[n]` válido de la respuesta se muestra como un botón que resalta la fuente `n` y la hace visible. Los `[n]` fuera de rango quedan como texto plano.

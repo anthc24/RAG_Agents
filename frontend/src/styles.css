@@ -42,3 +42,11 @@ button.primary:disabled { opacity: .5; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.answer[data-abstained="true"] { font-style: italic; color: #8a5a00; border-left: 3px solid #d9a400; padding-left: 8px; }
+.answer-warning { color: #8a5a00; font-size: 13px; }
+.cite { font: inherit; cursor: pointer; background: none; border: 0; color: #2563eb; padding: 0 1px; }
+.sources { list-style: none; padding: 0; }
+.source { cursor: pointer; border: 1px solid #ddd; border-radius: 6px; padding: 6px 8px; margin: 4px 0; }
+.source[data-cited="true"] { border-color: #2563eb; }
+.source[data-highlighted="true"] { background: #fff7cc; outline: 2px solid #d9a400; }
