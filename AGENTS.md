@@ -175,7 +175,7 @@ Los siguientes puntos son **sugerencias abiertas** que cualquier modelo de IA qu
 ## 9. Hoja de Ruta Sugerida (Orientativa)
 
 - [x] **Etapa 1 — Núcleo Visual e Ingesta**: Subida de archivos, formulario de parámetros recomendados, persistencia vectorial real y animación del flujo `Documento → Chunks → Embeddings → DB Vectorial`.
-- [ ] **Etapa 2 — Modelos Gratuitos y Consulta RAG**: Catálogo extensible de modelos gratuitos (local + free tier), chat con streaming, visualización de chunks recuperados y citas verificables.
+- [x] **Etapa 2 — Modelos Gratuitos y Consulta RAG**: Catálogo extensible de modelos gratuitos (local + free tier), chat con streaming, visualización de chunks recuperados y citas verificables.
 - [ ] **Etapa 3 — Profundización Interactiva**: Animación de la búsqueda vectorial, inspector de colecciones/vectores, comparación de parámetros o proyección 2D de embeddings.
 - [ ] **Etapa 4 — Capacidades Avanzadas (Opcional)**: Búsqueda híbrida, reranking, modo agéntico y métricas de evaluación.
 
