@@ -243,6 +243,9 @@
 | P25 | manual | Turno vacío mientras no llega el primer token (parece colgado) | **T29** F2 |
 | P26 | manual | El turno nuevo queda fuera de la vista, bajo las fuentes del anterior | **T29** F3 (scroll automático, opción a) |
 | P27 | manual | Respuesta vacía (P17) y abstención del modelo son indistinguibles al diagnosticar | **T29** B3 (log de aviso) |
+| P28 | smoke Gemini | `all-MiniLM-L6-v2` (inglés) recupera mal en español: el chunk con la respuesta quedó en el rank 5, fuera de `top_k=4`, y Gemini se abstuvo | Etapa 3: embedder multilingüe (p. ej. `paraphrase-multilingual-MiniLM-L12-v2` o `bge-m3`) |
+| P29 | smoke Gemini | `score_threshold=0.25` no filtra preguntas ajenas ("capital de Australia" dio scores de 0.31 a 0.43); la abstención depende del LLM | Etapa 3: recalibrar el umbral por embedder |
+| P30 | smoke Gemini | La sección "3. Modelo" solo contiene "Actualizar" y el resumen; el selector vive en "4. Consulta" | Mejora menor de UI |
 | P20 | T23 | `streamQuery` no detecta un stream que termina sin `done` ni `error` (el turno quedaría en `streaming` y el formulario bloqueado) | **T26** (App: al resolver `streamQuery` sin evento final, despachar `error`) o mejora menor |
 | P7 | T5 | ~~Carrera entre `ensure_collection` concurrentes~~ | **Hecho en T15** |
 | P12 | cierre | Con muchas tarjetas el inspector se abre al final de la página, lejos de la tarjeta | Mejora menor de UI (Etapa 3, inspector) |
@@ -256,7 +259,8 @@
 
 # Tareas: Etapa 2
 
-> **Estado: SPEC aprobada (2026-12-18).** Modelos: `demo` (elegido por defecto) y Gemini free tier, con la key solo en `.env`. Sin modelo local: Ollama queda fuera de este proyecto.
+> **Estado: CERRADA (2026-12-18).** T16–T29 hechas. Backend 238 tests, vitest 146, build OK, E2E Playwright 3/3. Smoke manual con Gemini real (`gemini-flash-latest` y `gemini-3.5-flash-lite`): streaming, citas válidas, abstención y repetición con `demo` sin reindexar. Con `LLM_TIMEOUT_S=180`, flash-latest tarda 22–32 s en el primer token. Pendientes P28–P30 en la tabla.
+> Modelos: `demo` (elegido por defecto) y Gemini free tier, con la key solo en `.env`. Sin modelo local: Ollama queda fuera de este proyecto.
 > Spec: [etapa-2-spec.md](etapa-2-spec.md) · Contrato: [contracts/query-api.md](contracts/query-api.md). Mismo ciclo y mismas etiquetas que la Etapa 1.
 > Tests sin red: el LLM se simula con `httpx.MockTransport` y la búsqueda usa el embedder `fake` + el proveedor `demo`.
 
