@@ -144,3 +144,24 @@ describe("QueryForm - envío (criterio 5 y disabled)", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });
+
+describe("QueryForm T29 F4a - selectedCollection", () => {
+  const two: CollectionInfo[] = [
+    { name: "a", embedding_model: "all-MiniLM-L6-v2", dimensions: 384, count: 1 },
+    { name: "b", embedding_model: "all-MiniLM-L6-v2", dimensions: 384, count: 2 },
+  ];
+  const el = (sel?: string) => (
+    <QueryForm collections={two} models={models} onSubmit={vi.fn()} selectedCollection={sel} />
+  );
+  test("selectedCollection fija el select y sus cambios se siguen", () => {
+    const { rerender } = render(el("b"));
+    expect(screen.getByLabelText(/colección/i)).toHaveValue("b");
+    rerender(el("a"));
+    expect(screen.getByLabelText(/colección/i)).toHaveValue("a");
+  });
+  test("selectedCollection inexistente mantiene la actual", () => {
+    const { rerender } = render(el("b"));
+    rerender(el("zzz"));
+    expect(screen.getByLabelText(/colección/i)).toHaveValue("b");
+  });
+});

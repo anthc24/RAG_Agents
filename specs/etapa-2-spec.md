@@ -59,7 +59,7 @@ frontend/src/
 | Variable | Default |
 | :--- | :--- |
 | `GEMINI_API_KEY` | *(vacío)* |
-| `GEMINI_MODELS` | `gemini-2.5-flash` (lista separada por comas; el nombre se confirma en la comprobación manual) |
+| `GEMINI_MODELS` | `gemini-flash-latest,gemini-3.5-flash-lite` (lista separada por comas). *T29: `gemini-2.5-flash` devuelve 404 "no longer available to new users" con keys nuevas (comprobación manual, 2026-12-18).* |
 | `LLM_TIMEOUT_S` | `60` |
 
 ## 6. Defaults de consulta (frontend)

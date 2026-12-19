@@ -119,7 +119,7 @@ export interface Hit {
 }
 
 export interface QueryErrorPayload {
-  code: "provider_unavailable" | "provider_auth" | "rate_limited" | "internal_error";
+  code: "provider_unavailable" | "provider_auth" | "rate_limited" | "model_unavailable" | "internal_error";
   message: string;
 }
 

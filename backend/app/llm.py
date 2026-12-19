@@ -46,7 +46,7 @@ class OpenAICompatibleProvider:
                 with c.stream("POST", f"{self.base_url}/chat/completions",
                               json=body, headers=headers) as r:
                     if r.status_code != 200:
-                        raise _http_error(r.status_code)
+                        raise _http_error(r.status_code, self.model)
                     for line in r.iter_lines():
                         if not line.startswith("data:"):
                             continue
@@ -63,7 +63,9 @@ class OpenAICompatibleProvider:
             raise ProviderError("provider_unavailable", "Proveedor no disponible") from None
 
 
-def _http_error(status: int) -> ProviderError:
+def _http_error(status: int, model: str = "") -> ProviderError:
+    if status == 404:
+        return ProviderError("model_unavailable", f"El modelo {model} no está disponible para tu API key; revisa GEMINI_MODELS en .env.")
     if status in (401, 403):
         return ProviderError("provider_auth", "Credenciales rechazadas por el proveedor")
     if status == 429:

@@ -64,7 +64,7 @@ def test_llm_defaults(monkeypatch):
         monkeypatch.delenv(v, raising=False)
     s = _settings()
     assert s.gemini_api_key == ""
-    assert s.gemini_models == ["gemini-2.5-flash"]
+    assert s.gemini_models == ["gemini-flash-latest", "gemini-3.5-flash-lite"]
     assert s.llm_timeout_s == 60.0
 
 
@@ -83,6 +83,7 @@ def test_env_example_llm_vars():
     for v in LLM_VARS:
         assert any(l.startswith(v + "=") for l in lines), v
     assert "GEMINI_API_KEY=" in lines
+    assert "GEMINI_MODELS=gemini-flash-latest,gemini-3.5-flash-lite" in lines
 
 
 @pytest.mark.unit

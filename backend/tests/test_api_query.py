@@ -10,7 +10,7 @@ from app.embeddings import FakeEmbedder
 from app.pipeline import IngestParams, ingest
 
 KEY = "SENTINEL-KEY-9f8e7d6c"
-GEMINI = "gemini:gemini-2.5-flash"
+GEMINI = "gemini:gemini-flash-latest"
 TEXT = "\n\n".join(f"Párrafo {i}: " + ("palabra%d " % i) * 30 for i in range(8))
 
 

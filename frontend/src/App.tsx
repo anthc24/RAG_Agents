@@ -34,6 +34,7 @@ export default function App() {
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [collections, setCollections] = useState<CollectionInfo[]>([]);
   const [query, dispatchQuery] = useReducer(queryReducer, initialQueryState);
+  const [ingested, setIngested] = useState<string>();
   const [asking, setAsking] = useState(false);
   const queryAbort = useRef<AbortController | null>(null);
 
@@ -76,7 +77,10 @@ export default function App() {
     setHttpError(null);
     setRunning(true);
     try {
-      await streamIngest(file, params, dispatch, ctrl.signal);
+      await streamIngest(file, params, (e) => {
+        if (e.stage === "completed") setIngested(e.payload.collection);
+        dispatch(e);
+      }, ctrl.signal);
     } catch (err) {
       if (ctrl.signal.aborted) return;
       const e = err as { status?: number; detail?: unknown };
@@ -98,8 +102,9 @@ export default function App() {
       <PipelineCanvas state={state} />
       <h2>3. Modelo</h2>
       <button type="button" onClick={loadModels}>Actualizar</button>
+      <span>{models.filter((m) => m.status === "ready").length} de {models.length} modelos listos</span>
       <h2>4. Consulta</h2>
-      <QueryForm collections={collections} models={models} onSubmit={handleAsk} disabled={asking} />
+      <QueryForm collections={collections} models={models} onSubmit={handleAsk} disabled={asking} selectedCollection={ingested} />
       <ChatPanel turns={query.turns} />
     </main>
   );

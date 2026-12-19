@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -45,6 +46,7 @@ def answer(question: str, params: QueryParams, store, provider) -> Iterator[dict
         return
     text = "".join(parts)
     if not text.strip():
+        logging.getLogger(__name__).warning("Salida vacia del proveedor %s; se abstiene", provider.id)
         yield _done(ABSTENTION_MESSAGE, [], True, provider.id)
         return
     yield _done(text, parse_citations(text, len(hits)), text.strip() == ABSTENTION_MESSAGE, provider.id)

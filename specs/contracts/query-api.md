@@ -10,7 +10,7 @@
 ```json
 [
   {"id": "demo", "provider": "demo", "label": "Demo extractivo (sin LLM)", "status": "ready"},
-  {"id": "gemini:gemini-2.5-flash", "provider": "gemini", "label": "gemini-2.5-flash (Gemini)", "status": "needs_api_key"}
+  {"id": "gemini:gemini-flash-latest", "provider": "gemini", "label": "gemini-flash-latest (Gemini)", "status": "needs_api_key"}
 ]
 ```
 - `status` ∈ `ready | needs_api_key`.
@@ -61,7 +61,7 @@ Orden normal: `retrieval` (1) → `token` (0..n) → `done` (1). Tras `done` o `
 
 **`done`**
 ```json
-{"answer": "… [1] … [3]", "citations": [1, 3], "abstained": false, "model": "gemini:gemini-2.5-flash"}
+{"answer": "… [1] … [3]", "citations": [1, 3], "abstained": false, "model": "gemini:gemini-flash-latest"}
 ```
 - `answer` = concatenación de todos los `delta`, o `ABSTENTION_MESSAGE` si no hubo LLM.
 - `citations` = números `[n]` que aparecen en `answer` y cumplen `1 ≤ n ≤ len(hits)`, únicos y en orden ascendente. Los números fuera de rango se descartan.
@@ -70,10 +70,11 @@ Orden normal: `retrieval` (1) → `token` (0..n) → `done` (1). Tras `done` o `
   - El modelo responde con `ABSTENTION_MESSAGE` (comparación sin espacios iniciales ni finales).
 - `ABSTENTION_MESSAGE = "No encuentro información suficiente en los documentos para responder."`
 
-**`error`**: `{"code": "provider_unavailable|provider_auth|rate_limited|internal_error", "message": "texto legible"}`
+**`error`**: `{"code": "provider_unavailable|provider_auth|rate_limited|model_unavailable|internal_error", "message": "texto legible"}`
 - `provider_unavailable`: error de conexión o timeout (`LLM_TIMEOUT_S`). El mensaje sugiere comprobar la conexión a internet.
 - `provider_auth`: el proveedor devuelve HTTP 401 o 403.
 - `rate_limited`: el proveedor devuelve HTTP 429.
+- `model_unavailable` (T29): el proveedor devuelve HTTP 404 (p. ej. modelo retirado para keys nuevas). Mensaje: `El modelo <model> no está disponible para tu API key; revisa GEMINI_MODELS en .env.` (`<model>` es el nombre sin prefijo `gemini:`; no es secreto).
 - `internal_error`: cualquier otro fallo.
 - Ningún `message` incluye trazas, rutas, API keys ni el cuerpo de la respuesta del proveedor.
 

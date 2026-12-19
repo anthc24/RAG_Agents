@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Turn } from "../state/queryReducer";
 import { SourcesPanel } from "./SourcesPanel";
 
@@ -33,6 +33,7 @@ function TurnView({ turn }: { turn: Turn }) {
       >
         {renderAnswer(turn.answer, turn.hits.length, select)}
       </div>
+      {busy && turn.answer === "" && <p role="status" className="generating">Generando respuesta…</p>}
       {turn.status === "done" && !turn.abstained && turn.citations.length === 0 && (
         <p className="answer-warning">Respuesta sin citas verificables</p>
       )}
@@ -43,5 +44,13 @@ function TurnView({ turn }: { turn: Turn }) {
 }
 
 export function ChatPanel({ turns }: { turns: Turn[] }) {
-  return <div className="chat">{turns.map((t, i) => <TurnView key={i} turn={t} />)}</div>;
+  const ref = useRef<HTMLDivElement>(null);
+  const prev = useRef(turns.length);
+  useEffect(() => {
+    if (turns.length > prev.current) {
+      ref.current?.lastElementChild?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    }
+    prev.current = turns.length;
+  }, [turns.length]);
+  return <div className="chat" ref={ref}>{turns.map((t, i) => <TurnView key={i} turn={t} />)}</div>;
 }

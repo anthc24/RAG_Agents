@@ -117,6 +117,21 @@ def test_retrieval_scores_rounded_to_3_decimals(docs):
 
 
 @pytest.mark.parametrize("tokens", [(), ("  ", "\n")])
+def test_b3_empty_output_logs_warning_with_provider_id_only(docs, caplog, tokens):
+    with caplog.at_level("WARNING"):
+        list(answer("palabra3", _params(), docs, Stub(tokens=tokens)))
+    warns = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert any("stub:m" in r.getMessage() for r in warns)
+    assert all("palabra3" not in r.getMessage() for r in caplog.records)
+
+
+def test_b3_normal_answer_no_warning(docs, caplog):
+    with caplog.at_level("WARNING"):
+        list(answer("palabra3", _params(), docs, Stub()))
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+
+@pytest.mark.parametrize("tokens", [(), ("  ", "\n")])
 def test_p17_empty_or_whitespace_output_abstains(docs, tokens):
     evs = list(answer("palabra3", _params(), docs, Stub(tokens=tokens)))
     st = _stages(evs)

@@ -105,3 +105,37 @@ describe("ChatPanel criterio 5", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
+
+describe("ChatPanel T29 F2 - Generando respuesta", () => {
+  test.each(["retrieving", "streaming"] as const)("%s con answer vacío -> status 'Generando respuesta'", (status) => {
+    render(<ChatPanel turns={[turn({ status })]} />);
+    expect(within(screen.getByRole("article")).getByRole("status")).toHaveTextContent(/generando respuesta/i);
+  });
+  test.each([
+    ["streaming con answer", turn({ status: "streaming", answer: "Ho" })],
+    ["done", turn({ answer: "ok [1]", citations: [1] })],
+    ["error", turn({ status: "error", error: { code: "provider_unavailable", message: "caído" } })],
+  ])("%s -> sin status", (_n, t) => {
+    render(<ChatPanel turns={[t]} />);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+  test("error model_unavailable muestra su message en alert", () => {
+    render(<ChatPanel turns={[turn({ status: "error", error: { code: "model_unavailable", message: "Modelo no disponible X" } })]} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Modelo no disponible X");
+  });
+});
+
+describe("ChatPanel T29 F3 - scroll al turno nuevo", () => {
+  test("solo al crecer turns.length, sobre el article nuevo", () => {
+    const spy = Element.prototype.scrollIntoView as ReturnType<typeof vi.fn>;
+    const t1 = turn({ status: "streaming", answer: "a" });
+    const { rerender } = render(<ChatPanel turns={[t1]} />);
+    spy.mockClear();
+    const t2 = turn({ question: "otra", status: "streaming", answer: "" });
+    rerender(<ChatPanel turns={[t1, t2]} />);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.contexts[0]).toBe(screen.getAllByRole("article")[1]);
+    rerender(<ChatPanel turns={[t1, { ...t2, answer: "token" }]} />);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+});

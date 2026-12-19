@@ -237,7 +237,12 @@
 | P18 | T21 | Detail del 422 de modelo sin `status` (contrato §1; viene de `get_provider`, T19); `COLLECTION_RE` nueva pero ingesta mantiene el literal duplicado; `max_length` de `question` se aplica antes del `strip` (más estricto que el contrato) | Mejora menor |
 | P19 | usuario | El backend no lee `.env`: `config.py` usa solo `os.environ` y el README arranca uvicorn sin `--env-file` | **T26** (criterio 4, aprobado por el usuario) |
 | P21 | T27 | Visual (capturas E2E): el formulario "4. Consulta" no usa la rejilla del de ingesta (labels y controles en línea, textarea diminuto); "Actualizar" ocupa todo el ancho; los turnos del chat no tienen separación visual; la sección "3. Modelo" solo tiene el botón (el selector vive en "4. Consulta") | **T28** (aprobada por el usuario; el selector sigue en "4. Consulta") |
-| P22 | T28 | Tras ingestar, "4. Consulta" no preselecciona la colección recién ingestada (se queda en la primera de la lista); "3. Modelo" solo contiene el botón "Actualizar" (hueco visual) | Mejora menor de UX (Etapa 3) |
+| P22 | T28 | Tras ingestar, "4. Consulta" no preselecciona la colección recién ingestada (se queda en la primera de la lista); "3. Modelo" solo contiene el botón "Actualizar" (hueco visual) | **T29** F4 (adelantado por el usuario) |
+| P23 | manual | HTTP 404 del proveedor se muestra como "Error del proveedor (HTTP 404)"; `gemini-2.5-flash` retirado para keys nuevas | **T29** B1–B2 |
+| P24 | manual | `gemini-flash-latest` tarda en el primer token ("thinking"); `reasoning_effort: "low"` no probado | Fuera de T29: el modelo lite ya responde rápido |
+| P25 | manual | Turno vacío mientras no llega el primer token (parece colgado) | **T29** F2 |
+| P26 | manual | El turno nuevo queda fuera de la vista, bajo las fuentes del anterior | **T29** F3 (scroll automático, opción a) |
+| P27 | manual | Respuesta vacía (P17) y abstención del modelo son indistinguibles al diagnosticar | **T29** B3 (log de aviso) |
 | P20 | T23 | `streamQuery` no detecta un stream que termina sin `done` ni `error` (el turno quedaría en `streaming` y el formulario bloqueado) | **T26** (App: al resolver `streamQuery` sin evento final, despachar `error`) o mejora menor |
 | P7 | T5 | ~~Carrera entre `ensure_collection` concurrentes~~ | **Hecho en T15** |
 | P12 | cierre | Con muchas tarjetas el inspector se abre al final de la página, lejos de la tarjeta | Mejora menor de UI (Etapa 3, inspector) |
@@ -405,3 +410,19 @@
   2. El botón "Actualizar" tiene ancho automático, como el resto de botones.
   3. Cada turno del chat es una tarjeta separada: la pregunta destacada, el modelo como etiqueta pequeña, la respuesta y debajo sus fuentes.
   4. Los 135 tests de vitest y los 3 E2E siguen en verde sin modificar tests. Se regeneran las capturas `stage2-*`.
+
+### [x] T29 [M]: Hallazgos de la comprobación manual con Gemini real + mejoras UX
+> Origen: checklist manual del usuario (2026-12-18). `gemini-2.5-flash` da 404 con keys nuevas; `gemini-flash-latest` funciona pero tarda en el primer token ("thinking"); el turno nuevo queda fuera de la vista; una respuesta vacía y una abstención no se distinguen. Aprobada por el usuario junto con "mejoras UX" (P22, P25, P26).
+> Orden: **backend primero** (B1–B3, fija el contrato `model_unavailable`), después frontend (F1–F4). Con RED en todo lo que tiene lógica.
+
+**Backend** — `backend/app/{config,llm,query}.py`, `.env.example`, tests `test_config.py`, `test_llm.py`, `test_query.py`.
+- **B1** Default `GEMINI_MODELS` = `gemini-flash-latest,gemini-3.5-flash-lite` (`config.py` y `.env.example`). El test de defaults de T16 se actualiza (lo hace el tester).
+- **B2 (P23)** HTTP 404 del proveedor → `ProviderError("model_unavailable", "El modelo <model> no está disponible para tu API key; revisa GEMINI_MODELS en .env.")` (contrato §2). El mensaje no incluye la key ni el cuerpo de la respuesta. Los demás mapeos no cambian.
+- **B3 (P27)** Si la salida del proveedor queda vacía tras `strip()` (regla P17), `answer()` registra un `logging.warning` con el `provider.id` (sin key, sin pregunta ni fuentes). Verificable con `caplog`.
+
+**Frontend** — `frontend/src/api/contract.ts`, `components/{ChatPanel,QueryForm}.tsx`, `App.tsx`, `styles.css` y sus tests.
+- **F1** `contract.ts`: el `code` de error admite `model_unavailable`.
+- **F2 (P25)** Turno en `retrieving` o `streaming` con `answer === ""` → texto "Generando respuesta…" con `role="status"` dentro del turno. Desaparece al llegar el primer token, en `done` y en `error`.
+- **F3 (P26)** Al añadirse un turno nuevo, `ChatPanel` llama a `scrollIntoView` sobre ese turno (solo cuando crece `turns.length`, no en cada token).
+- **F4 (P22)** Al llegar `completed` de una ingesta, "4. Consulta" preselecciona la colección recién ingestada. `QueryForm` acepta `selectedCollection?: string`; cuando cambia y existe en `collections`, el select pasa a ese valor. La sección "3. Modelo" muestra junto a "Actualizar" un resumen `N de M modelos listos`.
+- **Criterio global**: suites completas en verde (backend, vitest, build) y E2E de Playwright 3/3 con capturas revisadas por el orquestador.

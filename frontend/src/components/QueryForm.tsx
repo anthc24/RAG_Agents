@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { CollectionInfo, ModelInfo, QueryRequest } from "../api/contract";
 import { ModelSelector } from "./ModelSelector";
 
@@ -7,11 +7,12 @@ interface Props {
   models: ModelInfo[];
   onSubmit: (req: QueryRequest) => void;
   disabled?: boolean;
+  selectedCollection?: string;
 }
 
 const inRange = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max;
 
-export function QueryForm({ collections, models, onSubmit, disabled = false }: Props) {
+export function QueryForm({ collections, models, onSubmit, disabled = false, selectedCollection }: Props) {
   const [question, setQuestion] = useState("");
   const [collection, setCollection] = useState(collections[0]?.name ?? "");
   const [model, setModel] = useState("demo");
@@ -19,6 +20,10 @@ export function QueryForm({ collections, models, onSubmit, disabled = false }: P
   const [threshold, setThreshold] = useState(0.25);
   const [temperature, setTemperature] = useState(0.2);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (selectedCollection && collections.some((c) => c.name === selectedCollection)) setCollection(selectedCollection);
+  }, [selectedCollection, collections]);
 
   const selected = collections.find((c) => c.name === collection) ?? collections[0];
 

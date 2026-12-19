@@ -138,7 +138,7 @@ def _raise_timeout(request):
 @pytest.mark.unit
 @pytest.mark.parametrize("status,code", [
     (401, "provider_auth"), (403, "provider_auth"), (429, "rate_limited"),
-    (500, "internal_error"), (404, "internal_error"),
+    (500, "internal_error"), (404, "model_unavailable"),
 ])
 def test_errores_http_mapeados_sin_filtrar_key_ni_cuerpo(status, code):
     body = "CUERPO-SENSIBLE-xyz"
@@ -152,6 +152,23 @@ def test_errores_http_mapeados_sin_filtrar_key_ni_cuerpo(status, code):
     assert ei.value.message
     assert KEY not in ei.value.message and body not in ei.value.message
     assert KEY not in str(ei.value) and body not in str(ei.value)
+
+
+@pytest.mark.unit
+def test_404_model_unavailable_mensaje_exacto_sin_key_ni_cuerpo():
+    body = "models/gemini-x is not found for API version v1beta"
+
+    def handler(request):
+        return httpx.Response(404, text=f"{body} {KEY}")
+
+    p = OpenAICompatibleProvider("gemini:gemini-x", "http://llm.test/v1", "gemini-x", api_key=KEY,
+                                 timeout=60, transport=httpx.MockTransport(handler))
+    with pytest.raises(ProviderError) as ei:
+        list(p.stream(MSGS, 0.2))
+    assert ei.value.code == "model_unavailable"
+    assert ei.value.message == ("El modelo gemini-x no está disponible para tu API key; "
+                                "revisa GEMINI_MODELS en .env.")
+    assert KEY not in ei.value.message and "not found" not in ei.value.message
 
 
 @pytest.mark.unit
